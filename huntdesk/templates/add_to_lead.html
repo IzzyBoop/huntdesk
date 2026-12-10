@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% block title %}Add to a lead{% endblock %}
+{% block content %}
+<p class="crumb"><a href="{{ back }}">← Back to the news</a></p>
+<div class="page-head">
+  <h1>Add to a lead</h1>
+  <p class="muted">Choose the lead to update. Claude reads {{ "this article" if articles | length == 1 else "these articles" }} with the lead and adds what’s new: behaviour, hunt steps, and indicators. Your status, your indicator changes, and any Sigma rules or XQL queries stay as they are.</p>
+</div>
+
+{% if error %}<p class="callout" role="alert">{{ error }}</p>{% endif %}
+
+<section class="panel" aria-labelledby="adding-title">
+  <h2 id="adding-title">Adding</h2>
+  <ul class="plain">{% for a in articles %}<li>{{ a.title }}</li>{% endfor %}</ul>
+</section>
+
+<form method="get" action="/news/add-to-lead" class="filters" role="search" aria-label="Find a lead">
+  {% for i in ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}
+  <input type="hidden" name="back" value="{{ back }}">
+  <label class="grow">
+    <span class="label">Find a lead</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="Words in the title…">
+  </label>
+  <div class="filter-actions">
+    <button class="button quiet" type="submit">Search</button>
+    {% if q %}<a class="button quiet" href="{{ clear_url }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+{% if not leads %}
+  <section class="empty">
+    {% if q %}
+      <h2>No lead matches</h2>
+      <p>Try a shorter search.</p>
+    {% else %}
+      <h2>No finished leads yet</h2>
+      <p>Write a lead first, or go back and choose “Write a joint lead” to start one from these articles.</p>
+    {% endif %}
+  </section>
+{% else %}
+<form method="post" action="/news/add-to-lead" class="panel stack-form">
+  {% for i in ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}
+  <input type="hidden" name="back" value="{{ back }}">
+  <fieldset class="lead-pick">
+    <legend class="label">Lead ({{ total }} {{ "lead" if total == 1 else "leads" }}, newest first)</legend>
+    {% for l in leads %}
+    {% set full = l.sources >= max_sources %}
+    <label class="check">
+      <input type="radio" name="lead_id" value="{{ l.id }}" {% if full %}disabled{% endif %}>
+      <span>{{ l.title }} <span class="muted small">· {{ l.sources }} {{ "source" if l.sources == 1 else "sources" }}{% if full %}, full{% endif %} · written <time datetime="{{ l.created_at }}">{{ l.created_at | ago }}</time></span></span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <div class="actions">
+    <button class="button" type="submit" {% if not ai_ready %}disabled{% endif %}>Add and update the lead</button>
+    <a class="button quiet" href="{{ back }}">Cancel</a>
+  </div>
+  <p class="muted small">Updating a lead costs about the same as writing one (usually 20 to 50 cents) and takes a minute or two. A lead can have up to {{ max_sources }} sources.</p>
+</form>
+{{ pager(page, pages, page_url, "Lead pages", "← Newer", "Older →") }}
+{% endif %}
+{% endblock %}

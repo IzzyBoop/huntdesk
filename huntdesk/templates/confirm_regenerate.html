@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Regenerate this lead?{% endblock %}
+{% block content %}
+{%- set rule_words = (rules ~ " Sigma rule" ~ ("" if rules == 1 else "s")) if rules else "" -%}
+{%- set query_words = (queries ~ " XQL quer" ~ ("y" if queries == 1 else "ies")) if queries else "" -%}
+<section class="confirm" aria-labelledby="confirm-title">
+  <h1 id="confirm-title">Regenerate this lead?</h1>
+  <p>Claude reads its {{ "source" if sources == 1 else sources ~ " sources" }} again and writes “{{ lead.title }}” from scratch: the overview, the hunt plan, and the indicators. It usually costs 20 to 50 cents, and the lead you have now stays until the new one is ready.</p>
+  {% if rules or queries %}
+  <p><strong>Its {{ rule_words }}{% if rules and queries %} and {% endif %}{{ query_words }} {{ "is" if rules + queries == 1 else "are" }} deleted</strong>, because {{ "it was" if rules + queries == 1 else "they were" }} written for the lead you have now. Write new ones from the Sigma and XQL tabs when you want them.</p>
+  {% else %}
+  <p>Sigma rules and XQL queries aren’t written now. Ask for them from the Sigma and XQL tabs when you want them.</p>
+  {% endif %}
+  <p>The indicators you added or edited stay, indicators you deleted stay deleted, and the lead’s status doesn’t change.</p>
+  <p class="muted small">Only want to add what a new article says? Use “Add sources” on the lead instead: Claude updates the lead and keeps everything else.</p>
+  <form method="post" action="/leads/{{ lead.id }}/regenerate" class="actions">
+    <button class="button" type="submit" autofocus>Regenerate lead</button>
+    <a class="button quiet" href="{{ back }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

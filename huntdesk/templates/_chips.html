@@ -1,0 +1,25 @@
+{# Small icons for status chips, score chips, and tags. The words next to them carry the meaning;
+   the icons and colours only make it quicker to see. #}
+{% macro status_icon(status) -%}
+<svg class="chip-icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+{%- if status == 'new' %}<circle cx="6" cy="6" r="3.5"/>
+{%- elif status == 'hunting' %}<circle class="line" cx="6" cy="6" r="3.6"/><circle cx="6" cy="6" r="1.4"/><path class="line" d="M6 .6v2.2M6 9.2v2.2M.6 6h2.2M9.2 6h2.2"/>
+{%- elif status == 'done' %}<path class="line" d="M2.2 6.4 4.9 9.1 9.8 3.2"/>
+{%- else %}<path class="line" d="M3 3l6 6M9 3l-6 6"/>{% endif -%}
+</svg>
+{%- endmacro %}
+
+{# A three-bar meter: one lit bar for low hunt value, two for medium, three for high. #}
+{% macro meter(level) -%}
+<svg class="meter meter-{{ level }}" viewBox="0 0 13 10" aria-hidden="true" focusable="false"><rect x="0" y="6" width="3" height="4" rx=".6"/><rect x="5" y="3" width="3" height="7" rx=".6"/><rect x="10" y="0" width="3" height="10" rx=".6"/></svg>
+{%- endmacro %}
+
+{# Says what the tag colours mean, above a list of cards. #}
+{% macro tag_key(huntable=true, techniques=true) -%}
+<p class="tag-key muted small">Tag colours:
+  {% if huntable %}<span class="tag tag-hunt">{{ status_icon('done') }}Huntable</span>{% endif %}
+  <span class="tag tag-platform">Platform</span>
+  <span class="tag tag-name">Malware or actor</span>
+  {% if techniques %}<span class="tag tag-tech">ATT&amp;CK technique</span>{% endif %}
+</p>
+{%- endmacro %}

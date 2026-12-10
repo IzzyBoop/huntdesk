@@ -1,0 +1,375 @@
+{% extends "base.html" %}
+{% macro activity_note(item) %}
+{% if item.from_activity %}
+<details class="activity-note">
+  <summary>Written for activity you pasted</summary>
+  <pre class="code"><code>{{ item.from_activity }}</code></pre>
+</details>
+{% endif %}
+{% endmacro %}
+{% macro review_note(kind) %}
+{% set things = "rules" if kind == 'sigma' else "queries" %}
+<div class="callout review-note">
+  <p><strong>Review these {{ things }} before you run them.</strong> Claude wrote them from articles on the internet, and an article can hide text meant to mislead it, so {{ "a rule" if kind == 'sigma' else "a query" }} can look right and still miss the activity. Read each one before {{ "it goes into your SIEM" if kind == 'sigma' else "you trust its results" }}.</p>
+  {% if kind == 'sigma' %}<p>pySigma checks that each rule is well formed, not that it catches the right thing.</p>
+  {% else %}<p>These are XQL queries for Palo Alto Networks Cortex XDR. Unvalidated: Hunt Desk can only check their shape. Run each one in Cortex before trusting a result, especially a zero-row one.</p>{% endif %}
+  <p class="small">Written from:
+    {% for s in sources[:3] %}{% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}{% if sources | length > 3 %}; and <a href="/leads/{{ lead.id }}#t-source">{{ sources | length - 3 }} more</a>{% endif %}.</p>
+</div>
+{% endmacro %}
+{% macro detection_tools(kind, count, most) %}
+{% set noun = "Sigma rules" if kind == 'sigma' else "XQL queries" %}
+{% set one = "Sigma rule" if kind == 'sigma' else "XQL query" %}
+{% set full = count >= most %}
+{% set off = progress or not ai_ready or full %}
+<section class="panel extra" aria-label="Write {{ noun }}">
+  <form method="post" action="/leads/{{ lead.id }}/extend" class="inline">
+    <input type="hidden" name="kind" value="more_{{ kind }}">
+    <button class="button{% if count %} quiet{% endif %}" type="submit" {% if off %}disabled{% endif %}>{% if count %}Write more {{ noun }}{% else %}Write {{ noun }}{% endif %}</button>
+  </form>
+  <p class="muted small">{% if full %}This lead has the most {{ noun }} it can hold ({{ most }}).{% elif count %}Claude rereads the sources and writes up to 2 more for behaviour these don’t cover yet.{% else %}Claude reads the lead and its sources and writes {{ "1 to 3 rules" if kind == 'sigma' else "2 to 4 queries, broad to narrow" }}.{% endif %} Usually 5 to 25 cents.</p>
+</section>
+<section class="panel" aria-labelledby="activity-{{ kind }}">
+  <h2 id="activity-{{ kind }}">Write a{% if kind == 'xql' %}n{% endif %} {{ one }} for specific activity</h2>
+  <form method="post" action="/leads/{{ lead.id }}/extend" class="stack-form">
+    <input type="hidden" name="kind" value="activity_{{ kind }}">
+    <label>
+      <span class="label">Activity to match</span>
+      <textarea name="activity" rows="5" maxlength="{{ max_activity }}" required spellcheck="false" aria-describedby="activity-{{ kind }}-help" placeholder="Paste indicators, command lines, file paths, or log lines"></textarea>
+    </label>
+    <p class="muted small" id="activity-{{ kind }}-help">Claude writes one {{ one }} that matches exactly this, using the lead only for context. Command lines are matched on their telling parts, so small changes still hit. Up to {{ "{:,}".format(max_activity) }} characters. Usually a few cents.</p>
+    <div class="actions"><button class="button quiet" type="submit" {% if off %}disabled{% endif %}>Write {{ one }}</button></div>
+  </form>
+</section>
+{% endmacro %}
+{% block title %}{{ lead.title }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/leads">← All leads</a></p>
+<div class="page-head lead-head">
+  <div>
+    <h1>{{ lead.title }}</h1>
+    <p class="meta">
+      {% if sources | length > 1 %}
+      <span>From <a href="/leads/{{ lead.id }}#t-source">{{ sources | length }} sources</a></span>
+      {% else %}
+      <span>From {% if lead.source_url %}<a href="{{ lead.source_url }}" target="_blank" rel="noopener noreferrer">{{ lead.source_title }}</a>{% else %}“{{ lead.source_title }}”{% endif %}</span>
+      {% endif %}
+      <span aria-hidden="true">·</span>
+      <span>{% if lead.state == 'ready' %}Written{% elif lead.state == 'writing' %}Started{% else %}Tried{% endif %} <time datetime="{{ lead.created_at }}" title="{{ lead.created_at | day }}">{{ lead.created_at | ago }}</time>{% if lead.state == 'ready' %} by {{ lead.model | model_name }}{% endif %}</span>
+      {% if lead.cost_usd %}
+        <span aria-hidden="true">·</span><span>About ${{ '%.2f' | format(lead.cost_usd) }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <form method="post" action="/leads/{{ lead.id }}/status" class="status-form">
+    <label>
+      <span class="label">Status</span>
+      <select name="status">
+        {% for st in statuses %}<option value="{{ st }}" {% if lead.status == st %}selected{% endif %}>{{ status_labels[st] }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="button quiet" type="submit">Save</button>
+    {% if lead.state == 'ready' %}<a class="button" href="/leads/{{ lead.id }}/export">Export package…</a>{% endif %}
+  </form>
+</div>
+
+{% if lead.state == 'writing' %}
+  <section class="panel writing" aria-labelledby="writing-title">
+    <h2 id="writing-title">Writing this lead</h2>
+    <p role="status" aria-live="polite" data-lead-progress="/leads/{{ lead.id }}/progress">{{ progress or "Claude is writing this lead…" }}</p>
+    <p class="muted small" data-lead-stalled hidden role="status">Hunt Desk hasn’t answered for a while. This page keeps checking, or you can <a href="/leads/{{ lead.id }}">reload it</a>.</p>
+    <p class="muted small">You can leave this page. The lead keeps going, and it’ll be on the Leads page when it’s done.</p>
+  </section>
+{% elif lead.state in ('failed', 'declined') %}
+  <section class="panel problem" aria-labelledby="problem-title">
+    <h2 id="problem-title">{% if lead.state == 'declined' %}Claude declined this one{% else %}This lead couldn’t be written{% endif %}</h2>
+    <p>{{ lead.problem }}</p>
+    {% if ai_ready %}
+    <form method="post" action="/leads/{{ lead.id }}/retry" class="inline">
+      <button class="button" type="submit">Try again</button>
+    </form>
+    {% endif %}
+  </section>
+{% else %}
+  {% if progress %}
+  <section class="panel writing" aria-label="Claude is working on this lead">
+    <p role="status" aria-live="polite" data-lead-progress="/leads/{{ lead.id }}/progress">{{ progress }}</p>
+    <p class="muted small" data-lead-stalled hidden role="status">Hunt Desk hasn’t answered for a while. This page keeps checking, or you can <a href="/leads/{{ lead.id }}">reload it</a>.</p>
+    <p class="muted small">This page updates by itself when it’s done, usually within a minute or two.</p>
+  </section>
+  {% endif %}
+  <nav class="tabs" aria-label="Lead sections">
+    {% for key, label in tabs.items() %}
+      <a href="/leads/{{ lead.id }}?tab={{ key }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}{% if key in counts %} <span class="count">{{ counts[key] }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+
+  {% if tab == 'overview' %}
+  <section class="panel" aria-labelledby="t-summary">
+    <h2 id="t-summary">What happened</h2>
+    <p>{{ d.summary }}</p>
+    <h2>Hypothesis</h2>
+    <p class="hypothesis">{{ d.hypothesis }}</p>
+    <p class="confidence"><strong>Confidence: {{ d.confidence | capitalize }}.</strong> {{ d.confidence_why }}</p>
+    {% if d.platforms or d.names %}
+    <ul class="tags" aria-label="Platforms and names">
+      {% for p in d.platforms %}<li class="tag">{{ p }}</li>{% endfor %}
+      {% for n in d.names %}<li class="tag tag-name">{{ n }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  {% if d.techniques %}
+  <section class="panel" aria-labelledby="t-attack">
+    <h2 id="t-attack">ATT&amp;CK techniques</h2>
+    <table class="table compact">
+      <thead><tr><th scope="col">Technique</th><th scope="col">Name</th><th scope="col">How it’s used</th></tr></thead>
+      <tbody>
+        {% for t in d.techniques %}
+        <tr>
+          <td><a class="mono" href="https://attack.mitre.org/techniques/{{ t.id | replace('.', '/') }}/" target="_blank" rel="noopener noreferrer">{{ t.id }}</a></td>
+          <td>{{ t.name }}</td>
+          <td>{{ t.how }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <section class="panel two-col" aria-label="Telemetry and false positives">
+    <div>
+      <h2>Telemetry you’ll need</h2>
+      {% if d.telemetry %}<ul class="plain">{% for t in d.telemetry %}<li>{{ t }}</li>{% endfor %}</ul>{% else %}<p class="muted">None listed.</p>{% endif %}
+    </div>
+    <div>
+      <h2>Likely false positives</h2>
+      {% if d.false_positives %}<ul class="plain">{% for f in d.false_positives %}<li>{{ f }}</li>{% endfor %}</ul>{% else %}<p class="muted">None listed.</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-source">
+    <div class="code-head">
+      <h2 id="t-source">{{ "Source" if sources | length == 1 else "Sources" }}</h2>
+      {% if ai_ready %}
+      <div class="source-actions">
+        {% if sources | length < max_sources %}<a class="button quiet" href="/leads/{{ lead.id }}/add">Add sources…</a>{% endif %}
+        {% if not progress %}<a class="button quiet" href="/leads/{{ lead.id }}/regenerate">Regenerate lead…</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <ol class="plain source-list">
+      {% for s in sources %}
+      <li>
+        {% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}
+        <br><span class="muted small">
+        {%- if s.feed_title %}{{ s.feed_title }} · {% endif -%}
+        {%- if s.text_source == 'page' %}Read in full{% elif s.text_source == 'summary' %}Only the feed’s short summary could be read{% if s.note %} ({{ s.note | trim('.') | lower }}){% endif %}, so treat details from it with extra care{% elif s.text_source == 'pasted' %}Text you pasted{% else %}Not read yet{% endif -%}
+        {%- if not loop.first %} · added <time datetime="{{ s.added_at }}" title="{{ s.added_at | day }}">{{ s.added_at | ago }}</time>{% endif -%}
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if ai_ready %}<p class="muted small">{% if sources | length < max_sources %}Found more about this? Add the articles and Claude updates the lead with what they add. You can also tick articles on the News page and choose “Add to a lead”. {% endif %}“Regenerate lead” starts over instead: Claude writes the whole lead again from these sources, and you ask for Sigma rules and XQL queries afterwards.</p>{% endif %}
+  </section>
+
+  {% elif tab == 'process' %}
+  <section class="panel" aria-labelledby="t-steps">
+    <h2 id="t-steps">Hunt steps</h2>
+    <ol class="steps">
+      {% for step in d.hunt_steps %}
+      <li><strong>{{ step.title }}</strong><p>{{ step.detail }}</p></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% if d.pivots %}
+  <section class="panel" aria-labelledby="t-pivots">
+    <h2 id="t-pivots">Pivots</h2>
+    <ul class="plain">{% for p in d.pivots %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% if iocs %}<p class="muted small">Search links for each indicator are on the <a href="/leads/{{ lead.id }}?tab=iocs">IOCs tab</a>.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if d.tools %}
+  <section class="panel" aria-labelledby="t-tools">
+    <h2 id="t-tools">Tools</h2>
+    <dl class="tools">
+      {% for t in d.tools %}<dt>{{ t.name }}</dt><dd>{{ t.use }}</dd>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+
+  {% elif tab == 'iocs' %}
+  {% set locked = progress or lead.state != 'ready' %}
+  {% set found_in = "In the article" if sources | length == 1 else "In the sources" %}
+  {% if edit >= 0 %}
+  {% set e = iocs[edit] %}
+  <section class="panel" aria-labelledby="t-ioc-edit">
+    <h2 id="t-ioc-edit">Edit indicator</h2>
+    <form method="post" action="/leads/{{ lead.id }}/iocs/{{ edit }}/edit" class="ioc-form">
+      <input type="hidden" name="was" value="{{ e.value }}">
+      <label><span class="label">Type</span>
+        <select name="kind">{% for t in ioc_types %}<option value="{{ t }}" {% if t == e.type %}selected{% endif %}>{{ type_labels[t] }}</option>{% endfor %}</select>
+      </label>
+      <label class="grow"><span class="label">Indicator</span>
+        <input type="text" name="value" value="{{ e.value }}" maxlength="{{ max_ioc_value }}" required autocomplete="off" spellcheck="false" autofocus>
+      </label>
+      <label class="grow"><span class="label">What it is (optional)</span>
+        <input type="text" name="context" value="{{ e.context }}" maxlength="{{ max_ioc_context }}" autocomplete="off">
+      </label>
+      <div class="actions">
+        <button class="button" type="submit" {% if locked %}disabled{% endif %}>Save</button>
+        <a class="button quiet" href="/leads/{{ lead.id }}?tab=iocs">Cancel</a>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="t-ioc-add">
+    <h2 id="t-ioc-add">Add an indicator</h2>
+    <form method="post" action="/leads/{{ lead.id }}/iocs/add" class="ioc-form">
+      <label><span class="label">Type</span>
+        <select name="kind" aria-describedby="ioc-type-help">
+          <option value="auto">Work it out for me</option>
+          {% for t in ioc_types %}<option value="{{ t }}">{{ type_labels[t] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="grow"><span class="label">Indicator</span>
+        <input type="text" name="value" maxlength="{{ max_ioc_value }}" required autocomplete="off" spellcheck="false" placeholder="evil[.]example, a hash, a path…">
+      </label>
+      <label class="grow"><span class="label">What it is (optional)</span>
+        <input type="text" name="context" maxlength="{{ max_ioc_context }}" autocomplete="off" placeholder="For example: second-stage C2">
+      </label>
+      <div class="actions"><button class="button" type="submit" {% if locked %}disabled{% endif %}>Add</button></div>
+    </form>
+    <p class="muted small" id="ioc-type-help">Defanged values (hxxp, [.]) are fine. “Work it out for me” tells hashes, addresses, domains, URLs, paths, registry keys, and command lines apart, and treats names like ASP.NET as “Other”, not domains.{% if progress %} You can change indicators once Claude has finished.{% endif %}</p>
+  </section>
+
+  <section class="panel" aria-labelledby="t-iocs">
+    <h2 id="t-iocs">Indicators</h2>
+    {% if iocs %}
+    <p class="muted small">Network indicators are shown defanged so they can’t be clicked by mistake. The search links only look up what’s already public; nothing is uploaded. Don’t open the indicators themselves, and don’t submit live URLs to public scanners: submissions are public and can tip off the attacker.</p>
+    <div class="toolbar">
+      <button class="button quiet" type="button" data-copy="#iocs-defanged">Copy all (defanged)</button>
+      <button class="button quiet" type="button" data-copy="#iocs-raw">Copy all (real values)</button>
+      <a class="button quiet" href="/leads/{{ lead.id }}/iocs.csv" download>Download CSV</a>
+    </div>
+    <pre hidden id="iocs-defanged">{% for i in iocs %}{{ i.defanged }}
+{% endfor %}</pre>
+    <pre hidden id="iocs-raw">{% for i in iocs %}{{ i.value }}
+{% endfor %}</pre>
+    <form method="post" action="/leads/{{ lead.id }}/iocs/delete" data-bulk>
+    <div class="bulkbar">
+      <label class="check"><input type="checkbox" data-select-all aria-controls="ioc-rows" {% if locked %}disabled{% endif %}> Select all</label>
+      <span class="muted" data-selected-count aria-live="polite"></span>
+      <button class="button quiet" type="submit" {% if locked %}disabled{% endif %}>Delete selected…</button>
+    </div>
+    <div class="table-wrap">
+    <table class="table compact iocs">
+      <thead><tr><th scope="col"><span class="sr-only">Select</span></th><th scope="col">Type</th><th scope="col">Indicator</th><th scope="col">Where it came from</th><th scope="col">Look up</th><th scope="col"><span class="sr-only">Edit</span></th></tr></thead>
+      <tbody id="ioc-rows">
+        {% for i in iocs %}
+        <tr id="ioc-{{ loop.index0 }}" class="{% if not i.in_article and not i.by_hunter %}is-suggested{% endif %}{% if loop.index0 == edit %} is-editing{% endif %}">
+          <td><input class="pick" type="checkbox" name="picks" value="{{ loop.index0 }}:{{ i.value }}" aria-label="Select {{ i.defanged }}" {% if locked %}disabled{% endif %}></td>
+          <td>{{ type_labels.get(i.type, i.type) }}</td>
+          <td><span class="mono ioc">{{ i.defanged }}</span>{% if i.context %}<br><span class="muted small">{{ i.context }}</span>{% endif %}</td>
+          <td>{% if i.by_hunter == 'added' %}Added by you{% elif i.by_hunter == 'edited' %}Edited by you{% if i.in_article %}<br><span class="muted small">{{ found_in }}</span>{% endif %}{% elif i.in_article %}{{ found_in }}{% else %}<strong>Suggested by Claude</strong><br><span class="muted small">Not found in the {{ "article" if sources | length == 1 else "sources" }}. Check it before using it.</span>{% endif %}</td>
+          <td class="links">
+            {% for pv in pivots(i.type, i.value) %}<a href="{{ pv.url }}" target="_blank" rel="noopener noreferrer" aria-label="Search {{ pv.site }} for {{ i.defanged }}">{{ pv.site }}</a>{% else %}<span class="muted">—</span>{% endfor %}
+          </td>
+          <td>{% if not locked %}<a href="/leads/{{ lead.id }}?tab=iocs&amp;edit={{ loop.index0 }}" aria-label="Edit {{ i.defanged }}">Edit</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    </form>
+    {% else %}
+    <p>No indicators yet. Add any you find above, or hunt on the behaviour in the <a href="/leads/{{ lead.id }}?tab=process">Hunt process</a> tab.</p>
+    {% endif %}
+  </section>
+
+  {% elif tab == 'sigma' %}
+  {% set rule_count = d.sigma_rules | length %}
+  {{ detection_tools('sigma', rule_count, max_sigma) }}
+  {% if rule_count %}{{ review_note('sigma') }}{% endif %}
+  {% for rule in d.sigma_rules %}
+  {% set check = body.sigma[loop.index0] if body.sigma | length > loop.index0 else {'ok': False, 'problems': ['Not checked.'], 'fixed': False} %}
+  <section class="panel" aria-labelledby="sigma-{{ loop.index }}">
+    <div class="code-head">
+      <h2 id="sigma-{{ loop.index }}">{{ rule.title }}</h2>
+      {% if check.ok %}<span class="badge badge-ok">Passes pySigma checks</span>{% else %}<span class="badge badge-bad">pySigma found problems</span>{% endif %}
+    </div>
+    <p>{{ rule.purpose }}</p>
+    {{ activity_note(rule) }}
+    {% if check.fixed and check.ok %}<p class="muted small">The first draft failed the checks, so Claude fixed it once and it passed.</p>{% endif %}
+    {% set match = pairs.get(('sigma', loop.index0)) %}
+    {% if not check.ok %}
+      <ul class="problems">{% for p in check.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+      {% if check.fixed %}<p class="muted small">Claude tried one fix; these problems are what’s left.</p>{% endif %}
+    {% endif %}
+    <pre class="code" id="sigma-code-{{ loop.index }}"><code>{{ rule.yaml }}</code></pre>
+    <div class="toolbar">
+      <button class="button quiet" type="button" data-copy="#sigma-code-{{ loop.index }}">Copy</button>
+      <a class="button quiet" href="/leads/{{ lead.id }}/sigma/{{ loop.index0 }}" download>Download .yml</a>
+      {% if match %}
+        {% set other = d.xql_queries[match[1]] %}
+        <p class="pair">{% if rule.based_on %}Written from{% else %}Matching{% endif %} XQL query: <a href="/leads/{{ lead.id }}?tab=xql#xql-{{ match[1] + 1 }}">{{ other.title }}</a></p>
+      {% else %}
+      <form method="post" action="/leads/{{ lead.id }}/extend" class="inline">
+        <input type="hidden" name="kind" value="sigma_to_xql">
+        <input type="hidden" name="index" value="{{ loop.index0 }}">
+        <button class="button quiet" type="submit" {% if progress or not ai_ready or d.xql_queries | length >= max_xql %}disabled{% endif %}>Write matching XQL<span class="sr-only"> for “{{ rule.title }}”</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <section class="empty"><h2>No Sigma rules yet</h2><p>Claude writes them only when you ask, so leads are quicker and cheaper. Choose “Write Sigma rules” above, or paste some activity to get a rule for exactly that.</p></section>
+  {% endfor %}
+
+  {% elif tab == 'xql' %}
+  {{ detection_tools('xql', d.xql_queries | length, max_xql) }}
+  {% if d.xql_queries %}{{ review_note('xql') }}{% endif %}
+  {% for q in d.xql_queries %}
+  {% set match = pairs.get(('xql', loop.index0)) %}
+  {% set check = body.xql[loop.index0] if body.xql | length > loop.index0 else {'problems': [], 'unknown_fields': []} %}
+  <section class="panel" aria-labelledby="xql-{{ loop.index }}">
+    <div class="code-head">
+      <h2 id="xql-{{ loop.index }}">{{ q.title }}</h2>
+      {% if check.problems %}<span class="badge badge-bad">Looks broken</span>{% elif check.unknown_fields %}<span class="badge badge-warn">Check fields</span>{% else %}<span class="badge">Passes shape checks</span>{% endif %}
+    </div>
+    <p>{{ q.purpose }}</p>
+    {{ activity_note(q) }}
+    {% if check.problems %}<ul class="problems">{% for p in check.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+    {% if check.unknown_fields %}<p class="small">Not in Hunt Desk’s list of common <code>xdr_data</code> fields, so check they exist in your tenant: {% for f in check.unknown_fields %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    <pre class="code" id="xql-code-{{ loop.index }}"><code>{{ q.query }}</code></pre>
+    <div class="toolbar">
+      <button class="button quiet" type="button" data-copy="#xql-code-{{ loop.index }}">Copy</button>
+      <a class="button quiet" href="/leads/{{ lead.id }}/xql/{{ loop.index0 }}" download>Download .xql</a>
+      {% if match %}
+        {% set other = d.sigma_rules[match[1]] %}
+        <p class="pair">{% if q.based_on %}Written from{% else %}Matching{% endif %} Sigma rule: <a href="/leads/{{ lead.id }}?tab=sigma#sigma-{{ match[1] + 1 }}">{{ other.title }}</a></p>
+      {% else %}
+      <form method="post" action="/leads/{{ lead.id }}/extend" class="inline">
+        <input type="hidden" name="kind" value="xql_to_sigma">
+        <input type="hidden" name="index" value="{{ loop.index0 }}">
+        <button class="button quiet" type="submit" {% if progress or not ai_ready or d.sigma_rules | length >= max_sigma %}disabled{% endif %}>Write matching Sigma rule<span class="sr-only"> for “{{ q.title }}”</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <section class="empty"><h2>No XQL queries yet</h2><p>Claude writes them only when you ask, so leads are quicker and cheaper. Choose “Write XQL queries” above, or paste some activity to get a query for exactly that.</p></section>
+  {% endfor %}
+  {% endif %}
+{% endif %}
+
+{% if lead.state != 'writing' %}
+<form method="post" action="/leads/bulk" class="danger-zone">
+  <input type="hidden" name="ids" value="{{ lead.id }}">
+  <input type="hidden" name="action" value="delete">
+  <input type="hidden" name="back" value="/leads/{{ lead.id }}">
+  <button class="button quiet" type="submit">Delete this lead…</button>
+</form>
+{% endif %}
+{% endblock %}

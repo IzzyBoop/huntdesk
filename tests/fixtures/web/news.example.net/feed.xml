@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Example Vendor Labs</title><link>https://news.example.net/</link>
+<description>Test feed added by hand</description>
+<item><title>Loader drops Rust backdoor through fake installer</title><link>https://news.example.net/posts/rust-backdoor</link><description><![CDATA[A fake installer drops a Rust backdoor that persists with a LaunchAgent.]]></description><pubDate>Fri, 05 Dec 2026 10:00:00 +0000</pubDate></item>
+</channel></rss>

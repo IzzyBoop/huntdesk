@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Example Atom Blog</title><id>urn:example</id><updated>2026-12-05T00:00:00Z</updated>
+<entry><title>Hunting for suspicious LaunchAgents</title><link href="https://blog.example.org/launchagents/"/><id>urn:1</id><updated>2026-12-05T08:00:00Z</updated><summary>Persistence via LaunchAgents remains common on Macs.</summary></entry>
+<entry><title>New macOS stealer abuses osascript to grab Keychain data</title><link href="https://www.feeds.example.com/posts/macos-stealer"/><id>urn:2</id><updated>2026-12-05T09:00:00Z</updated><summary>Syndicated copy of the same post.</summary></entry>
+</feed>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Inside a new Windows loader that abuses signed drivers</title></head>
+<body>
+<article>
+<h1>Inside a new Windows loader that abuses signed drivers</h1>
+<p>This report looks at a loader we've been tracking since November. It arrives as an ISO
+attachment containing a shortcut file that runs rundll32 against a DLL hidden in the same
+image. The DLL drops a vulnerable but validly signed driver to C:\Windows\Temp\drv64.sys and
+loads it as a kernel service to terminate endpoint security processes.</p>
+<p>Once the security tools are gone, the loader injects its payload into a suspended
+svchost.exe and beacons over HTTPS to update-checker[.]org every five minutes with jitter.
+Operators then deploy a remote access tool and move laterally with remote service creation.</p>
+<p>Indicators: driver SHA-256 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae,
+C2 domain update-checker[.]org, C2 IP 91.92.240.17.</p>
+</article>
+</body></html>

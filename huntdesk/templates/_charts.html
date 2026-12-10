@@ -1,0 +1,34 @@
+{# Clickable bar charts for a list page. Each bar row is a link that filters the list. #}
+{% macro chart_panel(charts, chips, sort, sort_url, remember, noun) %}
+{% if chips %}
+<ul class="chips" aria-label="Filters from the charts">
+  {% for words, url in chips %}<li><a class="chip" href="{{ url }}">{{ words }}<span aria-hidden="true">✕</span><span class="sr-only"> (remove this filter)</span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if charts %}
+<details class="charts" open data-remember="{{ remember }}">
+  <summary>Charts <span class="muted small">Pick a bar to show only those {{ noun }}s, and pick it again to show all.</span></summary>
+  <div class="chart-grid">
+    {% for c in charts %}
+    <section class="chart" aria-labelledby="chart-{{ c.key }}">
+      <div class="chart-head">
+        <h2 id="chart-{{ c.key }}">{{ c.title }}</h2>
+        {% if c.sort_key %}{% if sort == c.sort_key %}<span class="chart-sort">Sorted by this</span>{% else %}<a class="chart-sort" href="{{ sort_url(c.sort_key) }}">Sort by this</a>{% endif %}{% endif %}
+      </div>
+      <p class="chart-note">{{ c.note }}</p>
+      <ul class="bars{% if c.selected %} has-selection{% endif %}">
+        {% for b in c.bars %}
+        <li><a class="bar-row{% if b.selected %} is-selected{% endif %}" href="{{ b.url }}"{% if b.selected %} aria-current="true"{% endif %}>
+          <span class="bar-label">{{ b.label }}</span>
+          <svg class="bar-svg" aria-hidden="true" focusable="false"><rect class="bar-fill" x="0" y="0" height="100%" width="{{ b.share }}%" rx="4"/><rect class="bar-fill" x="0" y="0" height="100%" width="{{ b.share / 2 }}%"/></svg>
+          <span class="bar-count">{{ b.count }}<span class="sr-only"> {{ noun if b.count == 1 else noun ~ "s" }}{% if b.selected %}, shown now. Pick again to show all{% else %}. Show only these{% endif %}</span></span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% if c.hidden %}<p class="chart-note chart-more">…and {{ c.hidden }} more.</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endmacro %}

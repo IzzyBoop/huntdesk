@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Example Threat Research</title><link>https://feeds.example.com/</link>
+<description>Test feed</description>
+<item><title>New macOS stealer abuses osascript to grab Keychain data</title><link>https://feeds.example.com/posts/macos-stealer?utm_source=rss</link><description><![CDATA[A new infostealer targeting <b>macOS</b> runs JXA through osascript and exfiltrates to a fresh domain.]]></description><pubDate>Mon, 01 Dec 2026 10:00:00 +0000</pubDate></item>
+<item><title>Phishing kit pivots to QR codes</title><link>https://feeds.example.com/posts/qr-phish</link><description><![CDATA[Operators moved from links to QR codes to dodge mail gateways.]]></description><pubDate>Mon, 02 Dec 2026 10:00:00 +0000</pubDate></item>
+<item><title>Ransomware crew uses signed driver to kill EDR</title><link>https://feeds.example.com/posts/byovd</link><description><![CDATA[A bring-your-own-vulnerable-driver technique disables endpoint agents before encryption.]]></description><pubDate>Mon, 03 Dec 2026 10:00:00 +0000</pubDate></item>
+</channel></rss>

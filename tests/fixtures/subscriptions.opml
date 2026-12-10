@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.1">
+	<head><title>Test subscriptions</title></head>
+	<body>
+	<outline text="Blogs" title="Blogs">
+		<outline text="Example Threat Research" title="Example Threat Research" type="rss" xmlUrl="https://feeds.example.com/research.xml" htmlUrl="https://feeds.example.com/"/>
+		<outline text="Example Atom Blog" title="Example Atom Blog" type="rss" xmlUrl="https://blog.example.org/atom.xml"/>
+		<outline text="[DO NOT USE] Old Blog" title="[DO NOT USE] Old Blog" type="rss" xmlUrl="https://feeds.example.com/old.xml"/>
+		<outline text="Duplicate of research" title="Duplicate of research" type="rss" xmlUrl="HTTPS://FEEDS.EXAMPLE.COM:443/research.xml"/>
+	</outline>
+	<outline text="Rules" title="Rules">
+		<outline text="Rules repo" title="Rules repo" type="rss" xmlUrl="https://github.com/example/rules/commits.atom"/>
+	</outline>
+	<outline text="Tools" title="Tools">
+		<outline text="Tool one" title="Tool one" type="rss" xmlUrl="https://github.com/example/tool1/releases.atom"/>
+		<outline text="Tool two" title="Tool two" type="rss" xmlUrl="https://github.com/example/tool2/releases.atom"/>
+	</outline>
+	<outline text="Empty folder" title="Empty folder"/>
+	</body>
+</opml>

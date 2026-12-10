@@ -1,0 +1,15 @@
+# Your data: database, logs, imported feed lists, exports
+data/
+# Local tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+test-results/
+*.egg-info/
+build/
+dist/
+.env
+.DS_Store

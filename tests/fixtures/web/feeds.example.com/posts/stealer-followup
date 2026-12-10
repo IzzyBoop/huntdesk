@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The macOS stealer comes back with a new C2</title></head>
+<body>
+<article>
+<h1>The macOS stealer comes back with a new C2</h1>
+<p>A week after our first report, the same osascript-based stealer is back. The JXA first stage
+is unchanged, but the operators moved their command-and-control server to 185.220.101.33 and
+registered followup-c2[.]net as a fallback.</p>
+<p>The new build also adds a second LaunchAgent, ~/Library/LaunchAgents/com.apple.syncd.plist,
+and now checks for a debugger before it unpacks. The second stage is written as a .NET-style
+"ASP.NET" lookalike string to confuse analysts, but it is still a Rust binary.</p>
+<h2>New indicators</h2>
+<ul>
+<li>C2: 185.220.101.33</li>
+<li>Fallback: followup-c2[.]net</li>
+<li>Persistence: ~/Library/LaunchAgents/com.apple.syncd.plist</li>
+</ul>
+<p>Detection opportunities and hunting guidance follow the first report. Teams should look for
+osascript started with -l JavaScript and no script file, a parent shell that piped it in, and
+new LaunchAgents with Apple-looking names that point at hidden files in /Users/Shared.</p>
+</article>
+</body></html>

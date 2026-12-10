@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}New lead{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/leads">← All leads</a></p>
+<div class="page-head">
+  <h1>New lead</h1>
+  <p class="muted">Write a lead from something that isn’t in your news: a vendor report, a post someone sent you, or a page behind a login.</p>
+</div>
+
+{% if error %}<p class="callout" role="alert">{{ error }}</p>{% endif %}
+
+<form method="post" action="/leads/new" class="panel stack-form">
+  <label>
+    <span class="label">Link to the article</span>
+    <input type="url" name="url" value="{{ form.url }}" placeholder="https://…" inputmode="url" autocomplete="off" aria-describedby="url-help">
+  </label>
+  <p class="muted small" id="url-help">Hunt Desk fetches the page and reads it. Links to this computer or your local network are refused.</p>
+
+  <p class="or" aria-hidden="true"><span>or</span></p>
+
+  <label>
+    <span class="label">Paste the article’s text</span>
+    <textarea name="text" rows="12" maxlength="{{ max_chars }}" aria-describedby="text-help">{{ form.text }}</textarea>
+  </label>
+  <p class="muted small" id="text-help">Use this when the page needs a login or is a PDF. If you also fill in the link above, it’s kept as the source and the page isn’t fetched. Up to {{ "{:,}".format(max_chars) }} characters.</p>
+  <label>
+    <span class="label">Title for pasted text (optional)</span>
+    <input type="text" name="title" value="{{ form.title }}" maxlength="200" placeholder="For example: Vendor report on a new macOS loader">
+  </label>
+
+  <div class="actions">
+    <button class="button" type="submit" {% if not ai_ready %}disabled{% endif %}>Write lead</button>
+    <a class="button quiet" href="/leads">Cancel</a>
+  </div>
+  <p class="muted small">Claude Opus writes the lead, which takes a minute or two and usually costs 20 to 50 cents. Sigma rules and XQL queries are written afterwards, on the lead’s page, when you ask for them. Writing a lead from the same link or text again opens the lead you already have.</p>
+</form>
+{% endblock %}

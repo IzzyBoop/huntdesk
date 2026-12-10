@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_pager.html" import pager %}
+{% block title %}Add sources: {{ lead.title }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/leads/{{ lead.id }}">← Back to the lead</a></p>
+<div class="page-head">
+  <h1>Add sources</h1>
+  <p class="muted">Add more articles to “{{ lead.title }}”. Claude reads them with the lead and updates it with what’s new: behaviour, hunt steps, and indicators. Your status, your indicator changes, and any Sigma rules or XQL queries stay as they are. Updating costs about the same as writing a lead (usually 20 to 50 cents).</p>
+</div>
+
+{% if lead.state != 'ready' %}
+  <section class="empty"><h2>This lead isn’t finished yet</h2><p>You can add sources once it’s written.</p></section>
+{% elif lead_busy %}
+  <section class="empty"><h2>Claude is working on this lead</h2><p>Add sources when it’s done. <a href="/leads/{{ lead.id }}">Back to the lead</a>.</p></section>
+{% elif room <= 0 %}
+  <section class="empty"><h2>This lead is full</h2><p>A lead can have up to {{ max_sources }} sources, and this one has them all. Write a new lead instead.</p></section>
+{% else %}
+<section class="panel" aria-labelledby="have-title">
+  <h2 id="have-title">Sources so far</h2>
+  <ol class="plain">{% for s in sources %}<li>{% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}</li>{% endfor %}</ol>
+  <p class="muted small">Room for {{ room }} more{% if room > max_at_once %}, up to {{ max_at_once }} at a time{% endif %}.</p>
+</section>
+
+<section aria-labelledby="news-title">
+  <h2 id="news-title">From the news</h2>
+  <form method="get" action="/leads/{{ lead.id }}/add" class="filters" role="search" aria-label="Find articles">
+    <label class="grow">
+      <span class="label">Find articles</span>
+      <input type="search" name="q" value="{{ q }}" placeholder="Malware, actor, technique…">
+    </label>
+    <div class="filter-actions">
+      <button class="button quiet" type="submit">Search</button>
+      {% if q %}<a class="button quiet" href="/leads/{{ lead.id }}/add">Clear</a>{% endif %}
+    </div>
+  </form>
+  {% if articles %}
+  <form method="post" action="/leads/{{ lead.id }}/sources" data-bulk>
+    <div class="bulkbar">
+      <label class="check"><input type="checkbox" data-select-all aria-controls="source-picks"> Select all on this page</label>
+      <span class="muted" data-selected-count aria-live="polite"></span>
+      <button class="button" type="submit" {% if not ai_ready %}disabled{% endif %}>Add selected and update the lead</button>
+    </div>
+    <ol class="cards" id="source-picks">
+      {% for a in articles %}
+      <li class="card">
+        <input class="pick" type="checkbox" name="article_ids" value="{{ a.id }}" id="src-{{ a.id }}">
+        <div class="card-body">
+          <label for="src-{{ a.id }}" class="card-title">{{ a.title }}</label>
+          <p class="meta"><span>{{ a.feed_title }}</span><span aria-hidden="true">·</span><time datetime="{{ a.published_at }}">{{ a.published_at | ago }}</time>{% if a.score is not none %}<span aria-hidden="true">·</span><span>Hunt value {{ a.score }}</span>{% endif %}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </form>
+  {{ pager(page, pages, page_url, "Article pages", "← Newer", "Older →") }}
+  {% else %}
+  <section class="empty">
+    {% if q %}<h2>Nothing matches</h2><p>Try a shorter search.</p>{% else %}<h2>No other articles</h2><p>Every article in your news is already a source of this lead.</p>{% endif %}
+  </section>
+  {% endif %}
+</section>
+
+<section aria-labelledby="paste-title">
+  <h2 id="paste-title">From a link or pasted text</h2>
+  <form method="post" action="/leads/{{ lead.id }}/sources" class="panel stack-form">
+    <label>
+      <span class="label">Link to the article</span>
+      <input type="url" name="url" placeholder="https://…" inputmode="url" autocomplete="off" aria-describedby="add-url-help">
+    </label>
+    <p class="muted small" id="add-url-help">Hunt Desk fetches the page and reads it. If the link is already in your news, that article is used.</p>
+    <p class="or" aria-hidden="true"><span>or</span></p>
+    <label>
+      <span class="label">Paste the article’s text</span>
+      <textarea name="text" rows="8" maxlength="{{ max_chars }}" aria-describedby="add-text-help"></textarea>
+    </label>
+    <p class="muted small" id="add-text-help">For pages behind a login, or PDFs. If you also fill in the link, it’s kept as the source and the page isn’t fetched.</p>
+    <label>
+      <span class="label">Title for pasted text (optional)</span>
+      <input type="text" name="title" maxlength="200">
+    </label>
+    <div class="actions">
+      <button class="button" type="submit" {% if not ai_ready %}disabled{% endif %}>Add and update the lead</button>
+      <a class="button quiet" href="/leads/{{ lead.id }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
