@@ -65,7 +65,7 @@
   <ul class="proposal-list">
     {% for i in changed %}
     <li>
-      <span class="badge {{ 'badge-bad' if i.action == 'drop' else 'badge-warn' }}">{{ "Remove" if i.action == 'drop' else "Fix" }}</span> <strong>{{ i.title }}</strong>. {{ i.why }}
+      <span class="badge {{ 'badge-bad' if i.action == 'drop' else 'badge-warn' }}">{{ "Remove" if i.action == 'drop' else "Fix" }}</span> <strong>{{ i.title }}</strong>.{% if i.new_title and i.new_title != i.title %} Becomes “{{ i.new_title }}”.{% endif %} {{ i.why }}
       {% if i.action == 'fix' %}
       <details><summary>See the fixed version<span class="sr-only"> of “{{ i.title }}”</span></summary>
         {% if kind == 'sigma' %}<p class="small">{{ "Passes pySigma checks." if i.check.ok else "pySigma still finds problems: " ~ (i.check.problems | join("; ")) }}</p>{% endif %}

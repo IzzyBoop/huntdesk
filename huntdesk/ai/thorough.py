@@ -15,7 +15,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from huntdesk.ai.client import DetectionKind, review_item
+import yaml
+
+from huntdesk.ai.client import DetectionKind, _short, review_item
 from huntdesk.ai.schemas import DetectionReview, SigmaDraft, ThoroughDraft, XqlDraft
 
 THOROUGH_MOST_NEW = 6  # the most items one thorough write adds
@@ -40,9 +42,25 @@ def text_of(draft: Draft) -> str:
     return draft.yaml if isinstance(draft, SigmaDraft) else draft.query
 
 
+def title_from(which: str, text: str, fallback: str) -> str:
+    """A fixed Sigma rule's own title, so the list matches the rule. XQL has no title field."""
+    if which != "sigma":
+        return fallback
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return fallback
+    title = data.get("title") if isinstance(data, dict) else None
+    return _short(title, 120) if isinstance(title, str) and title.strip() else fallback
+
+
 def with_text(draft: Draft, text: str) -> Draft:
-    key = "yaml" if isinstance(draft, SigmaDraft) else "query"
-    return draft.model_copy(update={key: text})
+    """The draft with a fixed text, retitled from it when it's a Sigma rule."""
+    if isinstance(draft, SigmaDraft):
+        return draft.model_copy(
+            update={"yaml": text, "title": title_from("sigma", text, draft.title)}
+        )
+    return draft.model_copy(update={"query": text})
 
 
 def check_summary(which: str, check: dict[str, Any] | None) -> str:
@@ -273,6 +291,7 @@ def apply_proposal(body: dict[str, Any], which: str, most: int) -> dict[str, int
         check = checks[index] if index < len(checks) else {}
         if change["action"] == "fix":
             item[TEXT_KEY[which]] = change["text"]
+            item["title"] = title_from(which, change["text"], item.get("title", ""))
             check = change["check"]
         moved[index] = len(kept_items)
         kept_items.append(item)

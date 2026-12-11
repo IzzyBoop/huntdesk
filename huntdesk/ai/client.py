@@ -42,7 +42,7 @@ _TECHNIQUE = re.compile(r"^T\d{4}(\.\d{3})?$")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 LEAD_MAX_TOKENS = 32_000
 # Thorough mode thinks hard and writes a lot, so it gets more room. It always streams.
-THOROUGH_MAX_TOKENS = 64_000
+THOROUGH_MAX_TOKENS = 128_000
 
 
 class AIUnavailable(Exception):

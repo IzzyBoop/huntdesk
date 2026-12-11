@@ -84,7 +84,7 @@ def test_thorough_sigma_plans_drafts_reviews_and_keeps_what_survives(client: Tes
     # added a rule for a gap.
     body = _body(client, lead_id)
     rules = body["draft"]["sigma_rules"]
-    assert [r["title"] for r in rules] == ["Stdin JXA", "Broken rule", "LaunchAgent persistence"]
+    assert [r["title"] for r in rules] == ["Stdin JXA", "Fixed Rule", "LaunchAgent persistence"]
     assert rules[1]["yaml"] == FAKE_SIGMA_FIXED
     assert all(c["ok"] for c in body["sigma"])
     assert len(body["sigma"]) == 3
@@ -235,6 +235,7 @@ def test_review_proposes_changes_without_making_them(client: TestClient) -> None
     assert [i["action"] for i in proposal["items"]] == ["keep", "fix"]
     assert proposal["items"][1]["text"] == FAKE_SIGMA_FIXED
     assert proposal["items"][1]["check"]["ok"] is True
+    assert proposal["items"][1]["new_title"] == "Fixed Rule"
     assert [n["title"] for n in proposal["new"]] == ["LaunchAgent persistence"]
     assert body["reviews"]["sigma"]["pending"] is True
     assert _status(client).startswith("The review suggests changes to the Sigma rules on")
@@ -244,6 +245,7 @@ def test_review_proposes_changes_without_making_them(client: TestClient) -> None
     assert "The review suggests 2 changes to these rules." in page
     assert "Apply these changes" in page
     assert "Its proposed changes are waiting for you above." in page
+    assert "Becomes “Fixed Rule”." in page
 
 
 def test_applying_a_review_asks_first_then_replaces(client: TestClient) -> None:
@@ -261,7 +263,7 @@ def test_applying_a_review_asks_first_then_replaces(client: TestClient) -> None:
     assert "Applied the review: 1 Sigma rule fixed and 1 added." in html.unescape(done.text)
     body = _body(client, lead_id)
     rules = body["draft"]["sigma_rules"]
-    assert [r["title"] for r in rules] == ["Stdin JXA", "Needs a fix", "LaunchAgent persistence"]
+    assert [r["title"] for r in rules] == ["Stdin JXA", "Fixed Rule", "LaunchAgent persistence"]
     assert rules[1]["yaml"] == FAKE_SIGMA_FIXED
     assert len(body["sigma"]) == 3
     assert "sigma" not in body["proposals"]
@@ -514,3 +516,46 @@ def test_export_includes_the_coverage_review(client: TestClient) -> None:
     files = _export(body)
     assert "coverage-review.md" not in files
     assert "coverage-review.md" not in files["README.md"]
+
+
+# ---- Fixed rules take the title from the fixed rule ----------------------------------------
+def test_a_fixed_sigma_rule_takes_its_new_title() -> None:
+    body = _body_with_links()
+    thorough.apply_proposal(body, "sigma", most=12)
+    # C was fixed to "title: C2", so the list shows C2, not the old title.
+    assert [r["title"] for r in body["draft"]["sigma_rules"]] == ["A", "C2", "D"]
+
+
+def test_settle_new_retitles_fixed_drafts() -> None:
+    drafts: list[SigmaDraft | XqlDraft] = [SigmaDraft(title="Old", purpose="P", yaml=FAKE_SIGMA)]
+    review = DetectionReview(
+        verdicts=[ItemVerdict(ref="N1", action="fix", why="Broken.", fixed=FAKE_SIGMA_FIXED)],
+        new_sigma_rules=[],
+        new_xql_queries=[],
+        coverage=[],
+        blind_spots=[],
+        summary="",
+    )
+    out = thorough.settle_new(drafts, review, "sigma", room=3)
+    assert out.kept[0].title == "Fixed Rule"
+    assert out.changes[0]["title"] == "Old"  # the change list still names the draft it fixed
+
+
+@pytest.mark.parametrize(
+    ("text", "title"),
+    [
+        ("title: New Name\nid: 1", "New Name"),
+        ("not: [valid", "Keep"),
+        ("id: 1", "Keep"),
+        ("title: " + "x" * 300, "x" * 119 + "…"),
+    ],
+)
+def test_title_from_sigma(text: str, title: str) -> None:
+    assert thorough.title_from("sigma", text, "Keep") == title
+    assert thorough.title_from("xql", text, "Keep") == "Keep"
+
+
+def test_thorough_calls_have_room_to_finish() -> None:
+    from huntdesk.ai.client import THOROUGH_MAX_TOKENS
+
+    assert THOROUGH_MAX_TOKENS == 128_000

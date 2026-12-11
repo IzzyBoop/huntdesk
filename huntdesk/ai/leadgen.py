@@ -963,6 +963,7 @@ class LeadWriter:
         cost += fix_cost
         for item, d, check in zip(fixes, checked, checks, strict=False):
             item["text"], item["check"] = thorough.text_of(d), check
+            item["new_title"] = thorough.title_from(which, item["text"], item["title"])
         for d, check in zip(checked[len(fixes) :], checks[len(fixes) :], strict=True):
             proposal["new"].append(
                 {
