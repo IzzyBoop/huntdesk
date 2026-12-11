@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.11
 
 - New **Thorough** checkbox next to "Write Sigma rules" and "Write XQL queries", for when a lead
   matters. The quick way writes rules in one pass, and that pass could leave two rules catching
