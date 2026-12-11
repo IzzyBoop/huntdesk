@@ -17,24 +17,32 @@ import anthropic
 
 from huntdesk.ai.pricing import LEAD_MODEL, TRIAGE_MODEL, Usage
 from huntdesk.ai.schemas import (
+    Behaviour,
+    CoverageLine,
+    DetectionReview,
     ExtraDetections,
     HuntStep,
+    ItemVerdict,
     LeadDraft,
     LeadIOC,
     LeadTechnique,
     LeadTool,
     SigmaDraft,
     SigmaFix,
+    ThoroughDraft,
     TriageBatch,
     TriageItem,
     XqlDraft,
 )
 from huntdesk.iocs import extract
+from huntdesk.xql_lint import known_fields
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 _TECHNIQUE = re.compile(r"^T\d{4}(\.\d{3})?$")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 LEAD_MAX_TOKENS = 32_000
+# Thorough mode thinks hard and writes a lot, so it gets more room. It always streams.
+THOROUGH_MAX_TOKENS = 64_000
 
 
 class AIUnavailable(Exception):
@@ -115,6 +123,54 @@ class ExtendResponse:
     usage: list[Usage] = field(default_factory=list)
 
 
+DetectionKind = Literal["sigma", "xql"]
+
+
+@dataclass(frozen=True)
+class ThoroughRequest:
+    """Plan coverage from the sources and draft new rules or queries for the gaps."""
+
+    which: DetectionKind
+    lead: str  # the lead's summary, hypothesis, and hunt steps
+    existing: str  # rules or queries of this kind the lead already has
+    article: str  # every source's text
+    room: int  # how many new items fit
+    profile: str = ""
+    source_url: str = ""
+    today: str = ""
+
+
+@dataclass
+class ThoroughResponse:
+    plan: ThoroughDraft | None = None
+    refused: bool = False
+    usage: list[Usage] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ReviewRequest:
+    """A second, separate look at a set of rules or queries: keep, fix, or drop each one, and
+    close real gaps. `judge` says which items get a verdict: "new" (just drafted) or "existing"."""
+
+    which: DetectionKind
+    judge: Literal["new", "existing"]
+    lead: str
+    article: str
+    items: str  # every item, numbered E1… and N1…, with its check results
+    room: int  # how many gap-closing items fit
+    plan: str = ""  # the drafter's behaviour map and blind spots, when there is one
+    profile: str = ""
+    source_url: str = ""
+    today: str = ""
+
+
+@dataclass
+class ReviewResponse:
+    review: DetectionReview | None = None
+    refused: bool = False
+    usage: list[Usage] = field(default_factory=list)
+
+
 class AIClient(Protocol):
     async def triage(self, articles: list[ArticleForTriage], profile: str) -> TriageResponse: ...
 
@@ -125,6 +181,10 @@ class AIClient(Protocol):
     async def fix_sigma(self, rule: str, problems: list[str]) -> SigmaFixResponse: ...
 
     async def extend(self, request: ExtendRequest) -> ExtendResponse: ...
+
+    async def draft_thorough(self, request: ThoroughRequest) -> ThoroughResponse: ...
+
+    async def review_detections(self, request: ReviewRequest) -> ReviewResponse: ...
 
 
 def _prompt(name: str) -> str:
@@ -180,6 +240,23 @@ def lead_prompt() -> str:
 
 def extend_prompt() -> str:
     return _prompt("extend.md").replace("{{DETECTION_GUIDE}}", detection_guide())
+
+
+def _with_guides(name: str) -> str:
+    fields = "\n".join(sorted(known_fields()))
+    return (
+        _prompt(name)
+        .replace("{{DETECTION_GUIDE}}", detection_guide())
+        .replace("{{XQL_FIELDS}}", fields)
+    )
+
+
+def thorough_prompt() -> str:
+    return _with_guides("thorough.md")
+
+
+def review_prompt() -> str:
+    return _with_guides("review.md")
 
 
 def strip_fences(text: str) -> str:
@@ -464,6 +541,48 @@ class ClaudeAI:
         result.usage = usage
         return result
 
+    async def _thorough_call(
+        self, system: str, profile: str, content: str, schema: Any
+    ) -> tuple[Any, bool, list[Usage]]:
+        """One streamed, high-effort Opus call for thorough mode. Returns what Claude sent
+        (or None), whether it declined, and what it used."""
+        with _friendly_errors():
+            async with self._client.beta.messages.stream(
+                model=LEAD_MODEL,
+                max_tokens=THOROUGH_MAX_TOKENS,
+                thinking={"type": "adaptive"},
+                output_config={"effort": "xhigh"},
+                system=[
+                    {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}},
+                    {"type": "text", "text": profile_block(profile)},
+                ],
+                messages=[{"role": "user", "content": content}],
+                output_format=schema,
+                betas=[FALLBACK_BETA],
+                fallbacks="default",
+            ) as stream:
+                message = await stream.get_final_message()
+        usage = _beta_usage(message)
+        if message.stop_reason == "refusal" or message.parsed_output is None:
+            return None, message.stop_reason == "refusal", usage
+        return message.parsed_output, False, usage
+
+    async def draft_thorough(self, request: ThoroughRequest) -> ThoroughResponse:
+        plan, refused, usage = await self._thorough_call(
+            thorough_prompt(), request.profile, thorough_message(request), ThoroughDraft
+        )
+        if plan is None:
+            return ThoroughResponse(refused=refused, usage=usage)
+        return ThoroughResponse(plan=clean_plan(plan, request.which), usage=usage)
+
+    async def review_detections(self, request: ReviewRequest) -> ReviewResponse:
+        review, refused, usage = await self._thorough_call(
+            review_prompt(), request.profile, review_message(request), DetectionReview
+        )
+        if review is None:
+            return ReviewResponse(refused=refused, usage=usage)
+        return ReviewResponse(review=clean_review(review, request.which), usage=usage)
+
 
 def lead_message(sources: list[LeadSource], current: str = "") -> str:
     """The request for a new lead, or (with `current`) for an update to an existing one."""
@@ -517,28 +636,133 @@ def extend_message(request: ExtendRequest) -> str:
 
 def clean_extra(extra: ExtraDetections, kind: ExtendKind) -> ExtendResponse:
     """Only keep what the task asked for, cleaned the same way as a new lead."""
-    sigma = [
+    which, most = EXTEND_LIMITS[kind]
+    if which == "xql":
+        return ExtendResponse(xql_queries=_clean_xql(extra.xql_queries)[:most])
+    return ExtendResponse(sigma_rules=_clean_sigma(extra.sigma_rules)[:most])
+
+
+def _detection_noun(which: DetectionKind) -> str:
+    return "Sigma rules" if which == "sigma" else "Cortex XDR XQL queries"
+
+
+def review_item(ref: str, title: str, check: str, text: str) -> str:
+    """One rule or query for the reviewer, with what Hunt Desk's own checks said about it."""
+    return untrusted_block(
+        "item", {"ref": ref, "title": title}, f"Automatic check: {check}\n\n{text}"
+    )
+
+
+def thorough_message(request: ThoroughRequest) -> str:
+    noun = _detection_noun(request.which)
+    return "\n\n".join(
+        [
+            f"Task: {request.which}",
+            f"Today's date: {request.today}",
+            f"Article URL: {request.source_url or '(none)'}",
+            untrusted_block("lead", {}, request.lead),
+            untrusted_block("existing_detections", {}, request.existing),
+            untrusted_block("article", {"url": request.source_url}, request.article),
+            f"Map the behaviour and blind spots, then write up to {request.room} new {noun} "
+            "for what the existing ones don't cover. Write only "
+            f"{noun}; leave the other list empty.",
+        ]
+    )
+
+
+def review_message(request: ReviewRequest) -> str:
+    noun = _detection_noun(request.which)
+    if request.judge == "new":
+        ask = (
+            "Give a verdict for every N item. The E items are already on the lead: don't give "
+            "them verdicts, but drop any N item that duplicates one."
+        )
+    else:
+        ask = "Give a verdict for every E item."
+    parts = [
+        f"Task: review {request.which}",
+        f"Today's date: {request.today}",
+        f"Article URL: {request.source_url or '(none)'}",
+        untrusted_block("lead", {}, request.lead),
+        untrusted_block("article", {"url": request.source_url}, request.article),
+    ]
+    if request.plan:
+        parts.append(untrusted_block("drafter_plan", {}, request.plan))
+    parts += [
+        # Each item is already its own escaped block (see review_item).
+        f"<items>\n{request.items}\n</items>",
+        f"{ask} Then write up to {request.room} new {noun} for real gaps (none if there "
+        f"aren't any), and only {noun}.",
+    ]
+    return "\n\n".join(parts)
+
+
+def _clean_sigma(rules: list[SigmaDraft]) -> list[SigmaDraft]:
+    return [
         SigmaDraft(
             title=_short(r.title, 120),
             purpose=_short(r.purpose, 400),
             yaml=strip_fences(r.yaml)[:20_000],
         )
-        for r in extra.sigma_rules
+        for r in rules
         if r.yaml.strip()
     ]
-    xql = [
+
+
+def _clean_xql(queries: list[XqlDraft]) -> list[XqlDraft]:
+    return [
         XqlDraft(
             title=_short(q.title, 120),
             purpose=_short(q.purpose, 400),
             query=strip_fences(q.query)[:20_000],
         )
-        for q in extra.xql_queries
+        for q in queries
         if q.query.strip()
     ]
-    which, most = EXTEND_LIMITS[kind]
-    if which == "xql":
-        return ExtendResponse(xql_queries=xql[:most])
-    return ExtendResponse(sigma_rules=sigma[:most])
+
+
+def clean_plan(plan: ThoroughDraft, which: DetectionKind) -> ThoroughDraft:
+    """Keep only the kind asked for, with every text cut to a sane length."""
+    return ThoroughDraft(
+        behaviours=[
+            Behaviour(
+                stage=_short(b.stage, 60),
+                behaviour=_short(b.behaviour, 400),
+                evidence=_short(b.evidence, 400),
+                telemetry=_short(b.telemetry, 300),
+                covered_by=[_short(t, 120) for t in b.covered_by][:12],
+            )
+            for b in plan.behaviours
+        ][:40],
+        blind_spots=[_short(b, 400) for b in plan.blind_spots if b.strip()][:20],
+        sigma_rules=_clean_sigma(plan.sigma_rules) if which == "sigma" else [],
+        xql_queries=_clean_xql(plan.xql_queries) if which == "xql" else [],
+    )
+
+
+def clean_review(review: DetectionReview, which: DetectionKind) -> DetectionReview:
+    return DetectionReview(
+        verdicts=[
+            ItemVerdict(
+                ref=v.ref.strip().upper()[:8],
+                action=v.action,
+                why=_short(v.why, 800),
+                fixed=strip_fences(v.fixed)[:20_000] if v.action == "fix" else "",
+            )
+            for v in review.verdicts
+        ][:40],
+        new_sigma_rules=_clean_sigma(review.new_sigma_rules) if which == "sigma" else [],
+        new_xql_queries=_clean_xql(review.new_xql_queries) if which == "xql" else [],
+        coverage=[
+            CoverageLine(
+                behaviour=_short(c.behaviour, 300),
+                covered_by=[_short(t, 120) for t in c.covered_by][:12],
+            )
+            for c in review.coverage
+        ][:40],
+        blind_spots=[_short(b, 400) for b in review.blind_spots if b.strip()][:20],
+        summary=_short(review.summary, 1000),
+    )
 
 
 class FakeAI:
@@ -564,6 +788,9 @@ class FakeAI:
         self.lead_delay = 0.0
         self.extend_calls: list[ExtendRequest] = []
         self.refuse_extend = False
+        self.thorough_calls: list[ThoroughRequest] = []
+        self.review_calls: list[ReviewRequest] = []
+        self.refuse_review = False
 
     async def triage(self, articles: list[ArticleForTriage], profile: str) -> TriageResponse:
         self.calls.append(articles)
@@ -700,6 +927,84 @@ class FakeAI:
         result.usage = usage
         return result
 
+    async def draft_thorough(self, request: ThoroughRequest) -> ThoroughResponse:
+        """Drafts three Sigma rules (one sound, one duplicate, one broken) or two XQL queries
+        (one sound, one with a made-up field), so the review has something to do."""
+        self.thorough_calls.append(request)
+        if self.lead_delay:
+            await asyncio.sleep(self.lead_delay)
+        usage = [Usage(LEAD_MODEL, 9000, 6000)]
+        plan = ThoroughDraft(
+            behaviours=[
+                Behaviour(
+                    stage="Execution",
+                    behaviour="osascript runs JavaScript for Automation read from stdin.",
+                    evidence="pipes JXA into osascript",
+                    telemetry="Process events: image and command line.",
+                    covered_by=[],
+                ),
+                Behaviour(
+                    stage="Persistence",
+                    behaviour="A LaunchAgent relaunches the stealer at login.",
+                    evidence="installs a LaunchAgent",
+                    telemetry="File events under ~/Library/LaunchAgents.",
+                    covered_by=[],
+                ),
+            ],
+            blind_spots=["Keychain reads through the Security framework leave no process event."],
+            sigma_rules=[
+                SigmaDraft(title="Stdin JXA", purpose="Fires on stdin-fed JXA.", yaml=FAKE_SIGMA),
+                SigmaDraft(title="Stdin JXA again", purpose="Same thing.", yaml=FAKE_SIGMA),
+                SigmaDraft(title="Broken rule", purpose="Needs a fix.", yaml=FAKE_SIGMA_BROKEN),
+            ],
+            xql_queries=[
+                XqlDraft(title="Sweep", purpose="Baseline.", query=FAKE_XQL),
+                XqlDraft(title="Odd field", purpose="Uses a made-up field.", query=FAKE_XQL_ODD),
+            ],
+        )
+        return ThoroughResponse(plan=clean_plan(plan, request.which), usage=usage)
+
+    async def review_detections(self, request: ReviewRequest) -> ReviewResponse:
+        """New items: keeps the first, drops the second, fixes the rest. Existing items: keeps
+        the first, fixes the second, drops the rest. Always adds one item for a gap."""
+        self.review_calls.append(request)
+        if self.lead_delay:
+            await asyncio.sleep(self.lead_delay)
+        usage = [Usage(LEAD_MODEL, 12000, 5000)]
+        if self.refuse_review:
+            return ReviewResponse(refused=True, usage=usage)
+        prefix = "N" if request.judge == "new" else "E"
+        refs = re.findall(rf'ref="({prefix}\d+)"', request.items)
+        fixed = FAKE_SIGMA_FIXED if request.which == "sigma" else FAKE_XQL
+        verdicts = []
+        for n, ref in enumerate(refs):
+            if prefix == "N":
+                action = "keep" if n == 0 else "drop" if n == 1 else "fix"
+            else:
+                action = "keep" if n == 0 else "fix" if n == 1 else "drop"
+            verdicts.append(
+                ItemVerdict(
+                    ref=ref,
+                    action=action,  # type: ignore[arg-type]
+                    why=f"Test verdict: {action}.",
+                    fixed=fixed if action == "fix" else "",
+                )
+            )
+        review = DetectionReview(
+            verdicts=verdicts,
+            new_sigma_rules=[
+                SigmaDraft(title="LaunchAgent persistence", purpose="Gap.", yaml=FAKE_SIGMA_GAP)
+            ],
+            new_xql_queries=[XqlDraft(title="LaunchAgent writes", purpose="Gap.", query=FAKE_XQL)],
+            coverage=[
+                CoverageLine(behaviour="Stdin-fed JXA", covered_by=["Stdin JXA"]),
+                CoverageLine(behaviour="Keychain theft", covered_by=[]),
+            ],
+            blind_spots=["Keychain reads through the Security framework leave no process event."],
+            summary="Test review of the set.",
+        )
+        return ReviewResponse(review=clean_review(review, request.which), usage=usage)
+
     async def fix_sigma(self, rule: str, problems: list[str]) -> SigmaFixResponse:
         self.fix_calls.append(rule)
         return SigmaFixResponse(yaml=FAKE_SIGMA, usage=[Usage(LEAD_MODEL, 800, 400)])
@@ -730,6 +1035,10 @@ level: medium
 """
 FAKE_SIGMA_BROKEN = FAKE_SIGMA.replace(
     "logsource:\n    category: process_creation\n    product: macos\n", ""
+)
+FAKE_SIGMA_FIXED = FAKE_SIGMA.replace("title: Osascript JXA From Stdin", "title: Fixed Rule")
+FAKE_SIGMA_GAP = FAKE_SIGMA.replace(
+    "title: Osascript JXA From Stdin", "title: LaunchAgent Written By Osascript"
 )
 FAKE_XQL = """// Every stdin-fed JXA osascript, with its parent.
 dataset = xdr_data

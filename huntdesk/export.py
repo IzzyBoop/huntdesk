@@ -90,6 +90,8 @@ def lead_files(lead: LeadExport) -> dict[str, str]:
         "iocs.csv": to_csv(iocs),
         "sources.md": _sources(lead),
     }
+    if lead.body.get("reviews"):
+        files["coverage-review.md"] = _coverage(lead)
     for name, rule in zip(sigma_names, draft.get("sigma_rules", []), strict=True):
         files[name] = _ending_newline(rule.get("yaml", ""))
     for name, query in zip(xql_names, draft.get("xql_queries", []), strict=True):
@@ -249,6 +251,14 @@ def _readme(
                 + ". The CSV has the raw values for your tools.",
                 "- `sources.md`: where this lead came from.",
             ]
+            + (
+                [
+                    "- `coverage-review.md`: what the sources describe, what the rules and "
+                    "queries cover, and the blind spots, from Hunt Desk's thorough review."
+                ]
+                if lead.body.get("reviews")
+                else []
+            )
         ),
         "## Review before you run anything",
         "Claude wrote the Sigma rules and XQL queries below from articles on the internet. An "
@@ -264,6 +274,52 @@ def _readme(
         "each one in Cortex before trusting a result, especially a zero-row one.",
         "\n".join(xql_lines) or "- None.",
     ]
+    return "\n\n".join(p for p in parts if p) + "\n"
+
+
+_REVIEW_ACTIONS = {
+    "added": "Added",
+    "fixed": "Fixed, then added",
+    "dropped": "Dropped",
+    "gap": "Added to close a gap",
+    "kept": "Kept",
+    "fix": "Fix proposed",
+    "remove": "Removal proposed",
+}
+
+
+def _coverage(lead: LeadExport) -> str:
+    """The coverage reviews from thorough mode, one section each for Sigma and XQL."""
+    parts = [
+        f"# Coverage review: {_line(lead.title)}",
+        "Claude reviewed these against the sources. A review describes the rules or queries as "
+        "they were when it ran, so later changes aren't reflected here.",
+    ]
+    for which, heading in (("sigma", "Sigma rules"), ("xql", "XQL queries")):
+        review = lead.body.get("reviews", {}).get(which)
+        if not review:
+            continue
+        coverage = [
+            f"{c.get('behaviour', '')}: "
+            + (", ".join(c.get("covered_by", [])) or "**not covered**")
+            for c in review.get("coverage", [])
+        ]
+        changes = [
+            f"{_REVIEW_ACTIONS.get(c.get('action', ''), c.get('action', ''))}: {c.get('title', '')}"
+            + (f". {c['why']}" if c.get("why") else "")
+            for c in review.get("changes", [])
+        ]
+        parts += [
+            f"## {heading}",
+            _line(review.get("note", "")),
+            _line(review.get("summary", "")),
+            "### What the sources describe, and what detects it",
+            _bullets(coverage),
+            "### Blind spots",
+            _bullets(review.get("blind_spots", [])),
+            "### What the review did",
+            _bullets(changes),
+        ]
     return "\n\n".join(p for p in parts if p) + "\n"
 
 

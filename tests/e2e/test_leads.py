@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import py7zr
@@ -418,3 +419,39 @@ def test_query_for_pasted_activity(page: Page, server: str, opml_path: Path) -> 
     expect(page.get_by_role("heading", name="Pasted activity")).to_be_visible(timeout=15000)
     page.get_by_text("Written for activity you pasted").click()
     expect(page.get_by_text('osascript -l JavaScript -e "run()"')).to_be_visible()
+
+
+def test_thorough_rules_then_review_and_apply(page: Page, server: str, opml_path: Path) -> None:
+    _import_and_wait(page, server, opml_path)
+    page.goto(f"{server}/news")
+    page.get_by_role("button", name=f"Write lead for “{STEALER}”").click()
+    expect(page.get_by_role("heading", name=f"Hunt: {STEALER}")).to_be_visible(timeout=15000)
+    page.get_by_role("navigation", name="Lead sections").get_by_role("link", name="Sigma").click()
+
+    # Thorough mode: the checkbox explains itself, and the result comes with a coverage review.
+    thorough = page.get_by_role("checkbox", name="Thorough")
+    expect(thorough).to_have_accessible_description(re.compile("second pass checks each one"))
+    thorough.check()
+    page.get_by_role("button", name="Write Sigma rules", exact=True).click()
+    expect(page.get_by_role("heading", name="LaunchAgent persistence")).to_be_visible(timeout=15000)
+    expect(page.get_by_role("heading", name="Stdin JXA again")).to_have_count(0)
+    coverage = page.get_by_role("region", name="Coverage review")
+    expect(coverage).to_contain_text("From thorough mode")
+    coverage.get_by_text("Blind spots: 1").click()
+    expect(coverage.get_by_text("Keychain reads through the Security framework")).to_be_visible()
+    expect(page.get_by_role("status", name="Activity")).to_contain_text("in thorough mode")
+
+    # Reviewing the rules proposes changes; nothing changes until they're applied.
+    page.get_by_role("button", name="Review these rules").click()
+    proposal = page.get_by_role("region", name="Proposed changes")
+    expect(proposal).to_be_visible(timeout=15000)
+    expect(proposal).to_contain_text("Fix")
+    proposal.get_by_role("button", name="Apply these changes").click()
+    expect(page.get_by_role("heading", name="Apply the review\u2019s changes?")).to_be_visible()
+    expect(page.get_by_text("deleted from")).to_be_visible()
+    page.get_by_role("button", name="Apply changes").click()
+    expect(page.get_by_text("Applied the review:")).to_be_visible()
+    expect(page.get_by_role("region", name="Proposed changes")).to_have_count(0)
+    expect(page.get_by_role("region", name="Coverage review")).to_contain_text(
+        "Its changes were applied."
+    )

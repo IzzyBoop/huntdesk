@@ -19,17 +19,20 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from huntdesk.ai import ledger
+from huntdesk.ai import ledger, thorough
 from huntdesk.ai.client import (
     EXTEND_LIMITS,
     AIClient,
     AIUnavailable,
+    DetectionKind,
     ExtendKind,
     ExtendRequest,
     LeadSource,
+    ReviewRequest,
+    ThoroughRequest,
 )
 from huntdesk.ai.pricing import Usage
-from huntdesk.ai.schemas import LeadDraft, SigmaDraft
+from huntdesk.ai.schemas import LeadDraft, SigmaDraft, XqlDraft
 from huntdesk.db import transaction
 from huntdesk.feeds.extract import article_text, fetch_page
 from huntdesk.ioc_edits import carry_over, merge_new
@@ -90,6 +93,24 @@ EXTEND_PROGRESS = {
     "activity_sigma": "Claude is writing a Sigma rule for the activity you pasted…",
     "activity_xql": "Claude is writing an XQL query for the activity you pasted…",
 }
+THOROUGH_PROGRESS = {
+    "sigma": (
+        "Thorough mode, step 1 of 2: Claude is mapping what the sources describe and drafting "
+        "Sigma rules. Thorough mode usually takes 3 to 8 minutes…"
+    ),
+    "xql": (
+        "Thorough mode, step 1 of 2: Claude is mapping what the sources describe and drafting "
+        "XQL queries. Thorough mode usually takes 3 to 8 minutes…"
+    ),
+}
+THOROUGH_REVIEW_PROGRESS = (
+    "Thorough mode, step 2 of 2: a second pass is checking the drafts for gaps, duplicates, "
+    "and {things} that won't run…"
+)
+REVIEW_PROGRESS = (
+    "Claude is reviewing this lead's {things} for gaps, duplicates, and {things} that won't "
+    "run. This usually takes 2 to 5 minutes…"
+)
 REVISE_PROGRESS = (
     "Claude is updating the lead with the new source. This usually takes a minute or two…"
 )
@@ -132,6 +153,12 @@ def pairs(draft: dict[str, Any]) -> dict[tuple[str, int], tuple[str, int]]:
                 found[(kind, i)] = (origin["kind"], origin["index"])
                 found[(origin["kind"], origin["index"])] = (kind, i)
     return found
+
+
+def _as_draft(which: str, title: str, purpose: str, text: str) -> SigmaDraft | XqlDraft:
+    if which == "sigma":
+        return SigmaDraft(title=title, purpose=purpose, yaml=text)
+    return XqlDraft(title=title, purpose=purpose, query=text)
 
 
 def now_iso() -> str:
@@ -515,6 +542,20 @@ class LeadWriter:
         job = self._extend(lead_id, kind, index, activity)
         return self._start_job(lead_id, kind, EXTEND_PROGRESS[kind], job)
 
+    def start_thorough(self, lead_id: int, which: DetectionKind) -> bool:
+        """Write Sigma rules or XQL queries in thorough mode: plan, draft, check, review."""
+        if self._ai is None or lead_id in self._tasks:
+            return False
+        job = self._thorough(lead_id, which)
+        return self._start_job(lead_id, f"thorough {which}", THOROUGH_PROGRESS[which], job)
+
+    def start_review(self, lead_id: int, which: DetectionKind) -> bool:
+        """Review the Sigma rules or XQL queries a lead already has, and propose changes."""
+        if self._ai is None or lead_id in self._tasks:
+            return False
+        progress = REVIEW_PROGRESS.format(things="rules" if which == "sigma" else "queries")
+        return self._start_job(lead_id, f"review {which}", progress, self._review(lead_id, which))
+
     def start_revise(self, lead_id: int, sources: list[NewSource]) -> bool:
         """Add sources to a finished lead and have Claude update it with what they say."""
         if self._ai is None or lead_id in self._tasks:
@@ -739,6 +780,226 @@ class LeadWriter:
             return True, f"Added {len(new_rules)} {noun} to “{title}”."
         noun = "XQL query" if len(new_queries) == 1 else "XQL queries"
         return True, f"Added {len(new_queries)} {noun} to “{title}”."
+
+    def _ready_lead(self, lead_id: int) -> sqlite3.Row | None:
+        lead = self._conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        return lead if lead is not None and lead["state"] == "ready" else None
+
+    async def _check_drafts(
+        self, which: DetectionKind, drafts: list[Any], cap: float, *, repair: bool
+    ) -> tuple[list[Any], list[dict[str, Any]], float]:
+        """Hunt Desk's own checks: pySigma (with one repair call when `repair`) or the XQL lint."""
+        if which == "xql":
+            return drafts, [asdict(lint_xql(d.query)) for d in drafts], 0.0
+        if repair:
+            return await self._check_rules(drafts, cap)
+        checks = []
+        for d in drafts:
+            result = check_sigma(d.yaml)
+            checks.append({"ok": result.ok, "problems": result.problems, "fixed": False})
+        return drafts, checks, 0.0
+
+    def _request_basics(self, lead: sqlite3.Row, draft: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "lead": lead_context(draft),
+            "profile": load_settings(self._conn).profile,
+            "source_url": lead["source_url"],
+            "today": datetime.now(UTC).strftime("%Y-%m-%d"),
+        }
+
+    async def _thorough(self, lead_id: int, which: DetectionKind) -> tuple[bool, str]:
+        assert self._ai is not None
+        conn = self._conn
+        cap = load_settings(conn).daily_cap_usd
+        ledger.check_budget(conn, cap)
+        lead = self._ready_lead(lead_id)
+        if lead is None:
+            return False, "That lead isn't finished yet."
+        body = json.loads(lead["body"] or "{}")
+        draft: dict[str, Any] = body["draft"]
+        existing = draft.get(thorough.LIST_KEY[which], [])
+        most = MAX_SIGMA_RULES if which == "sigma" else MAX_XQL_QUERIES
+        room = min(thorough.THOROUGH_MOST_NEW, most - len(existing))
+        if room <= 0:
+            return False, f"This lead already has {thorough.counted(which, most)}."
+        article = all_source_text(await self._read_rows(sources_of(conn, lead_id)))
+        basics = self._request_basics(lead, draft)
+        title = lead["title"]
+        cost = 0.0
+
+        def add_cost() -> None:
+            conn.execute("UPDATE leads SET cost_usd = cost_usd + ? WHERE id = ?", (cost, lead_id))
+
+        # Step 1: map the behaviour and draft.
+        drafted = await self._ai.draft_thorough(
+            ThoroughRequest(
+                which=which,
+                existing=thorough.existing_text(existing, which),
+                article=article,
+                room=room,
+                **basics,
+            )
+        )
+        cost += self._record(drafted.usage)
+        if drafted.plan is None:
+            add_cost()
+            if drafted.refused:
+                return False, "Claude declined to write that (its safety checks flagged it)."
+            return False, "Claude's answer was cut off before it finished. Try again."
+        plan = drafted.plan
+        drafts: list[SigmaDraft | XqlDraft] = []
+        drafts += plan.sigma_rules if which == "sigma" else plan.xql_queries
+        drafts = drafts[:room]
+        drafts, checks, _ = await self._check_drafts(which, drafts, cap, repair=False)
+
+        # Step 2: a separate review of the drafts against the sources and the existing items.
+        changes: list[dict[str, str]] = []
+        note = ""
+        review = None
+        if drafts:
+            self.progress[lead_id] = THOROUGH_REVIEW_PROGRESS.format(
+                things="rules" if which == "sigma" else "queries"
+            )
+            ledger.check_budget(conn, cap)
+            reviewed = await self._ai.review_detections(
+                ReviewRequest(
+                    which=which,
+                    judge="new",
+                    article=article,
+                    items=thorough.review_items(
+                        which, existing, body.get(which, []), drafts, checks
+                    ),
+                    room=room,
+                    plan=thorough.plan_text(plan),
+                    **basics,
+                )
+            )
+            cost += self._record(reviewed.usage)
+            review = reviewed.review
+        if review is not None:
+            outcome = thorough.settle_new(drafts, review, which, room)
+            final, changes = outcome.kept, outcome.changes
+        else:
+            final = drafts
+            changes = [{"title": d.title, "action": "added", "why": ""} for d in drafts]
+            if drafts:
+                note = (
+                    "The second review didn't finish, so these weren't reviewed. Check them "
+                    "closely."
+                )
+        final, final_checks, fix_cost = await self._check_drafts(which, final, cap, repair=True)
+        cost += fix_cost
+        report = thorough.panel("write", review, changes, at=now_iso(), plan=plan, note=note)
+
+        with transaction(conn):
+            latest = json.loads(
+                conn.execute("SELECT body FROM leads WHERE id = ?", (lead_id,)).fetchone()["body"]
+            )
+            d = latest["draft"]
+            items = d.setdefault(thorough.LIST_KEY[which], [])
+            # Something else may have been added meanwhile: stay within the limit.
+            final = final[: max(0, most - len(items))]
+            items.extend(item.model_dump() for item in final)
+            latest.setdefault(which, []).extend(final_checks[: len(final)])
+            latest.setdefault("reviews", {})[which] = report
+            conn.execute(
+                "UPDATE leads SET body = ?, cost_usd = cost_usd + ?, updated_at = ? WHERE id = ?",
+                (json.dumps(latest), cost, now_iso(), lead_id),
+            )
+        if not final:
+            return True, (
+                f"Thorough mode found nothing worth adding to “{title}”. The coverage review "
+                f"on the {'Sigma' if which == 'sigma' else 'XQL'} tab says why."
+            )
+        dropped = sum(1 for c in changes if c["action"] == "dropped")
+        extra = f", and dropped {dropped} weak or duplicate draft{'s' if dropped != 1 else ''}"
+        return True, (
+            f"Added {thorough.counted(which, len(final))} to “{title}” in thorough mode"
+            f"{extra if dropped else ''}."
+        )
+
+    async def _review(self, lead_id: int, which: DetectionKind) -> tuple[bool, str]:
+        assert self._ai is not None
+        conn = self._conn
+        cap = load_settings(conn).daily_cap_usd
+        ledger.check_budget(conn, cap)
+        lead = self._ready_lead(lead_id)
+        if lead is None:
+            return False, "That lead isn't finished yet."
+        body = json.loads(lead["body"] or "{}")
+        draft: dict[str, Any] = body["draft"]
+        existing = draft.get(thorough.LIST_KEY[which], [])
+        if not existing:
+            return False, f"This lead has no {thorough.noun(which, 2)} to review yet."
+        most = MAX_SIGMA_RULES if which == "sigma" else MAX_XQL_QUERIES
+        room = max(2, min(thorough.THOROUGH_MOST_NEW, most - len(existing)))
+        article = all_source_text(await self._read_rows(sources_of(conn, lead_id)))
+        title = lead["title"]
+        reviewed = await self._ai.review_detections(
+            ReviewRequest(
+                which=which,
+                judge="existing",
+                article=article,
+                items=thorough.review_items(which, existing, body.get(which, [])),
+                room=room,
+                **self._request_basics(lead, draft),
+            )
+        )
+        cost = self._record(reviewed.usage)
+        review = reviewed.review
+        if review is None:
+            conn.execute("UPDATE leads SET cost_usd = cost_usd + ? WHERE id = ?", (cost, lead_id))
+            if reviewed.refused:
+                return False, "Claude declined to review these (its safety checks flagged it)."
+            return False, "Claude's answer was cut off before it finished. Try again."
+
+        proposal = thorough.proposal_from(existing, review, which)
+        fixes = [i for i in proposal["items"] if i["action"] == "fix"]
+        fix_drafts = [_as_draft(which, i["title"], "", i["text"]) for i in fixes]
+        new_drafts = thorough.new_from_review(review, which)
+        checked, checks, fix_cost = await self._check_drafts(
+            which, [*fix_drafts, *new_drafts], cap, repair=True
+        )
+        cost += fix_cost
+        for item, d, check in zip(fixes, checked, checks, strict=False):
+            item["text"], item["check"] = thorough.text_of(d), check
+        for d, check in zip(checked[len(fixes) :], checks[len(fixes) :], strict=True):
+            proposal["new"].append(
+                {
+                    "title": d.title,
+                    "purpose": d.purpose,
+                    "text": thorough.text_of(d),
+                    "check": check,
+                }
+            )
+        pending = thorough.has_changes(proposal)
+        report = thorough.panel("review", review, thorough.proposal_changes(proposal), at=now_iso())
+        report["pending"] = pending
+
+        with transaction(conn):
+            latest = json.loads(
+                conn.execute("SELECT body FROM leads WHERE id = ?", (lead_id,)).fetchone()["body"]
+            )
+            latest.setdefault("reviews", {})[which] = report
+            proposals = latest.setdefault("proposals", {})
+            proposals.pop(which, None)
+            current = latest["draft"].get(thorough.LIST_KEY[which], [])
+            if pending and thorough.fingerprint(current, which) == proposal["fingerprint"]:
+                proposals[which] = proposal
+            conn.execute(
+                "UPDATE leads SET body = ?, cost_usd = cost_usd + ?, updated_at = ? WHERE id = ?",
+                (json.dumps(latest), cost, now_iso(), lead_id),
+            )
+        tab = "Sigma" if which == "sigma" else "XQL"
+        if not pending:
+            return True, (
+                f"The review found nothing to change in the {thorough.noun(which, 2)} on "
+                f"“{title}”. Its coverage notes are on the {tab} tab."
+            )
+        return True, (
+            f"The review suggests changes to the {thorough.noun(which, 2)} on “{title}”. Check "
+            f"them on the {tab} tab, then apply or discard them."
+        )
 
     async def _revise(self, lead_id: int, new: list[NewSource]) -> tuple[bool, str]:
         assert self._ai is not None

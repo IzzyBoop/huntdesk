@@ -30,6 +30,8 @@ Without a key, the news list still works; scoring and lead writing are switched 
 - Scoring an article costs a tiny fraction of a cent.
 - Writing a lead usually costs 20 to 50 cents. Sigma rules, XQL queries, and updates cost a few
   cents to a few tens of cents each.
+- Thorough mode for Sigma rules or XQL queries usually costs 75 cents to $2 a time, and reviewing
+  the ones a lead already has usually costs 50 cents to $1.50.
 - A daily spending limit stops Claude for the rest of the day once it's reached. It starts at $2;
   change it in Settings. News shows how much of today's limit you've used.
 
@@ -54,10 +56,30 @@ Importing again never creates duplicates or brings back folders you left out.
   meant to mislead it. Review every rule and query before you run it. The XQL queries are for
   Palo Alto Networks Cortex XDR, and are marked unvalidated until you've run them there.
 
+### Thorough Sigma rules and XQL queries
+
+The quick way to write rules is one pass by Claude, and it can miss things: two rules that catch
+the same events, a field your sensors don't record, or a stage of the attack nobody covered.
+When a lead matters, use one of these on its Sigma or XQL tab:
+
+- **Thorough** (the checkbox next to the Write button) maps everything the sources describe, in
+  attack order, and writes up to 6 rules or queries for what isn't covered yet. A second, separate
+  pass then checks each one against the sources: does the article support it, will it run, how
+  noisy will it be, and does it duplicate another? It drops duplicates, fixes what won't run, adds
+  rules for real gaps, and lists the blind spots. It takes 3 to 8 minutes.
+- **Review these rules** (or queries) runs that second pass on the ones a lead already has. It
+  shows each proposed change (fix, remove, or add) with the reason, and nothing changes until you
+  choose **Apply these changes**. Applying asks first and names what will be deleted or replaced.
+
+Both leave a **Coverage review** on the tab: what the sources describe and which rule or query
+catches each behaviour, the blind spots, and what the review did with each one. It's also in the
+export as `coverage-review.md`.
+
 ## Exporting
 
 **Export package** on a lead (or on several ticked leads) gives one `.7z` file with the overview,
-hunt process, IOCs (as Markdown and CSV), Sigma rules, XQL queries, and sources. Open it with
+hunt process, IOCs (as Markdown and CSV), Sigma rules, XQL queries, any coverage review, and
+sources. Open it with
 7-Zip, Keka, or The Unarchiver.
 
 - An optional password encrypts the files and their names (AES-256). There's no way to open the

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- New **Thorough** checkbox next to "Write Sigma rules" and "Write XQL queries", for when a lead
+  matters. The quick way writes rules in one pass, and that pass could leave two rules catching
+  the same thing, use fields your sensors don't record, or skip whole stages of an attack.
+  Thorough mode maps everything the sources describe, writes rules for what isn't covered, then
+  has a second pass check each one against the sources. It drops duplicates, fixes rules that
+  won't run, closes real gaps, and lists the blind spots. It usually costs 75 cents to $2 and
+  takes a few minutes. The quick way is unchanged and still the default.
+- New **Review these rules** (and **Review these queries**) button for the rules a lead already
+  has. It proposes fixes, removals, and additions with a reason for each, and changes nothing
+  until you apply them. Applying asks first and names what will be deleted or replaced.
+- Both leave a **Coverage review** on the Sigma or XQL tab, showing what the sources describe,
+  which rule catches each behaviour, and the blind spots. Exports include it as
+  `coverage-review.md`.
+- Removed Herobrine.
+
 ## 2026.12.10
 
 First version: a news reader for your security blogs.

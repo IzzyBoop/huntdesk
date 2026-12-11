@@ -17,18 +17,109 @@
     {% for s in sources[:3] %}{% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}{% if sources | length > 3 %}; and <a href="/leads/{{ lead.id }}#t-source">{{ sources | length - 3 }} more</a>{% endif %}.</p>
 </div>
 {% endmacro %}
+{% macro coverage_panel(kind) %}
+{% set rv = (body.reviews or {}).get(kind) %}
+{% if rv %}
+{% set things = "rules" if kind == 'sigma' else "queries" %}
+{% set labels = {'added': 'Added', 'fixed': 'Fixed, then added', 'dropped': 'Dropped', 'gap': ('Added to close a gap' if rv.mode == 'write' else 'Add to close a gap'), 'kept': 'Keep as is', 'fix': 'Fix', 'remove': 'Remove'} %}
+{% set gaps = rv.coverage | selectattr('covered_by', 'equalto', []) | list %}
+<section class="panel coverage" aria-labelledby="coverage-{{ kind }}">
+  <h2 id="coverage-{{ kind }}">Coverage review</h2>
+  <p class="muted small">{% if rv.mode == 'write' %}From thorough mode{% else %}From “Review these {{ things }}”{% endif %}, {{ rv.at | ago }}.{% if rv.applied %} Its changes were applied.{% elif rv.discarded %} Its proposed changes were discarded.{% elif rv.pending %} Its proposed changes are waiting for you above.{% endif %} It describes the {{ things }} as they were then.</p>
+  {% if rv.note %}<p class="callout">{{ rv.note }}</p>{% endif %}
+  {% if rv.summary %}<p>{{ rv.summary }}</p>{% endif %}
+  {% if rv.coverage %}
+  <details>
+    <summary>What the sources describe: {{ rv.coverage | length }} {{ "behaviour" if rv.coverage | length == 1 else "behaviours" }}{% if gaps %}, {{ gaps | length }} not covered{% endif %}</summary>
+    <ul class="coverage-list">
+      {% for c in rv.coverage %}<li>{{ c.behaviour }}: {% if c.covered_by %}{{ c.covered_by | join(", ") }}{% else %}<strong>not covered</strong>{% endif %}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% if rv.blind_spots %}
+  <details>
+    <summary>Blind spots: {{ rv.blind_spots | length }}</summary>
+    <ul class="coverage-list">{% for b in rv.blind_spots %}<li>{{ b }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% if rv.changes %}
+  <details>
+    <summary>What the review did with each {{ "rule" if kind == 'sigma' else "query" }}: {{ rv.changes | length }}</summary>
+    <ul class="coverage-list">
+      {% for c in rv.changes %}<li><strong>{{ labels.get(c.action, c.action) }}:</strong> {{ c.title }}{% if c.why %}. <span class="muted">{{ c.why }}</span>{% endif %}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% endmacro %}
+{% macro proposal_panel(kind) %}
+{% set pr = (body.proposals or {}).get(kind) %}
+{% if pr %}
+{% set things = "rules" if kind == 'sigma' else "queries" %}
+{% set changed = pr['items'] | rejectattr('action', 'equalto', 'keep') | list %}
+{% set kept = pr['items'] | length - changed | length %}
+<section class="panel proposal" aria-labelledby="proposal-{{ kind }}">
+  <h2 id="proposal-{{ kind }}">Proposed changes</h2>
+  <p>The review suggests {{ changed | length + pr.new | length }} {{ "change" if changed | length + pr.new | length == 1 else "changes" }} to these {{ things }}. Nothing changes until you apply them{% if kept %}, and {{ kept }} {{ "stays" if kept == 1 else "stay" }} as {{ "it is" if kept == 1 else "they are" }}{% endif %}.</p>
+  <ul class="proposal-list">
+    {% for i in changed %}
+    <li>
+      <span class="badge {{ 'badge-bad' if i.action == 'drop' else 'badge-warn' }}">{{ "Remove" if i.action == 'drop' else "Fix" }}</span> <strong>{{ i.title }}</strong>. {{ i.why }}
+      {% if i.action == 'fix' %}
+      <details><summary>See the fixed version<span class="sr-only"> of “{{ i.title }}”</span></summary>
+        {% if kind == 'sigma' %}<p class="small">{{ "Passes pySigma checks." if i.check.ok else "pySigma still finds problems: " ~ (i.check.problems | join("; ")) }}</p>{% endif %}
+        <pre class="code"><code>{{ i.text }}</code></pre>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+    {% for n in pr.new %}
+    <li>
+      <span class="badge badge-ok">Add</span> <strong>{{ n.title }}</strong>. {{ n.purpose }}
+      <details><summary>See it<span class="sr-only">: “{{ n.title }}”</span></summary>
+        {% if kind == 'sigma' %}<p class="small">{{ "Passes pySigma checks." if n.check.ok else "pySigma finds problems: " ~ (n.check.problems | join("; ")) }}</p>{% endif %}
+        <pre class="code"><code>{{ n.text }}</code></pre>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/leads/{{ lead.id }}/proposal" class="actions">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <button class="button" type="submit" name="action" value="apply" {% if progress %}disabled{% endif %}>Apply these changes</button>
+    <button class="button quiet" type="submit" name="action" value="discard" {% if progress %}disabled{% endif %}>Discard</button>
+  </form>
+</section>
+{% endif %}
+{% endmacro %}
 {% macro detection_tools(kind, count, most) %}
 {% set noun = "Sigma rules" if kind == 'sigma' else "XQL queries" %}
 {% set one = "Sigma rule" if kind == 'sigma' else "XQL query" %}
 {% set full = count >= most %}
 {% set off = progress or not ai_ready or full %}
-<section class="panel extra" aria-label="Write {{ noun }}">
-  <form method="post" action="/leads/{{ lead.id }}/extend" class="inline">
+{% set things = "rules" if kind == 'sigma' else "queries" %}
+<section class="panel detection-write" aria-label="Write {{ noun }}">
+  <form method="post" action="/leads/{{ lead.id }}/extend" class="write-form">
     <input type="hidden" name="kind" value="more_{{ kind }}">
-    <button class="button{% if count %} quiet{% endif %}" type="submit" {% if off %}disabled{% endif %}>{% if count %}Write more {{ noun }}{% else %}Write {{ noun }}{% endif %}</button>
+    <div class="write-row">
+      <button class="button{% if count %} quiet{% endif %}" type="submit" {% if off %}disabled{% endif %}>{% if count %}Write more {{ noun }}{% else %}Write {{ noun }}{% endif %}</button>
+      <label class="check"><input type="checkbox" name="thorough" value="true" aria-describedby="thorough-{{ kind }}-help" {% if off %}disabled{% endif %}> Thorough</label>
+    </div>
+    <p class="muted small">{% if full %}This lead has the most {{ noun }} it can hold ({{ most }}).{% elif count %}Claude rereads the sources and writes up to 2 more for behaviour these don’t cover yet.{% else %}Claude reads the lead and its sources and writes {{ "1 to 3 rules" if kind == 'sigma' else "2 to 4 queries, broad to narrow" }}.{% endif %} Usually 5 to 25 cents.</p>
+    <p class="muted small" id="thorough-{{ kind }}-help"><strong>Thorough</strong> maps everything the sources describe and writes up to 6 {{ things }} for what isn’t covered yet. Then a second pass checks each one against the sources, drops duplicates, fixes ones that won’t run, and lists the blind spots. It takes 3 to 8 minutes and usually costs 75 cents to $2.</p>
   </form>
-  <p class="muted small">{% if full %}This lead has the most {{ noun }} it can hold ({{ most }}).{% elif count %}Claude rereads the sources and writes up to 2 more for behaviour these don’t cover yet.{% else %}Claude reads the lead and its sources and writes {{ "1 to 3 rules" if kind == 'sigma' else "2 to 4 queries, broad to narrow" }}.{% endif %} Usually 5 to 25 cents.</p>
+  {% if count %}
+  <form method="post" action="/leads/{{ lead.id }}/extend" class="write-form">
+    <input type="hidden" name="kind" value="review_{{ kind }}">
+    <div class="write-row">
+      <button class="button quiet" type="submit" aria-describedby="review-{{ kind }}-help" {% if progress or not ai_ready %}disabled{% endif %}>Review these {{ things }}</button>
+    </div>
+    <p class="muted small" id="review-{{ kind }}-help">Checks the {{ count }} {{ noun if count != 1 else one }} you already have, instead of writing new ones: which duplicate each other, won’t run, or don’t match the sources, and which gaps are worth closing. Nothing changes until you’ve seen and applied the proposed changes. Usually 50 cents to $1.50.</p>
+  </form>
+  {% endif %}
 </section>
+{{ proposal_panel(kind) }}
+{{ coverage_panel(kind) }}
 <section class="panel" aria-labelledby="activity-{{ kind }}">
   <h2 id="activity-{{ kind }}">Write a{% if kind == 'xql' %}n{% endif %} {{ one }} for specific activity</h2>
   <form method="post" action="/leads/{{ lead.id }}/extend" class="stack-form">

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set things = "rules" if kind == 'sigma' else "queries" %}
+{% set one = "Sigma rule" if kind == 'sigma' else "XQL query" %}
+{% set many = "Sigma rules" if kind == 'sigma' else "XQL queries" %}
+{% block title %}Apply the review’s changes?{% endblock %}
+{% block content %}
+<section class="confirm" aria-labelledby="confirm-title">
+  <h1 id="confirm-title">Apply the review’s changes?</h1>
+  {% if counts.drop %}
+  <p><strong>{{ counts.drop }} {{ one if counts.drop == 1 else many }} {{ "is" if counts.drop == 1 else "are" }} deleted</strong> from “{{ lead.title }}”:</p>
+  <ul>{% for i in items if i.action == 'drop' %}<li>{{ i.title }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if counts.fix %}
+  <p><strong>{{ counts.fix }} {{ "is" if counts.fix == 1 else "are" }} replaced</strong> with the fixed {{ "version" if counts.fix == 1 else "versions" }}:</p>
+  <ul>{% for i in items if i.action == 'fix' %}<li>{{ i.title }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if counts.new %}<p>{{ counts.new }} new {{ one if counts.new == 1 else many }} {{ "is" if counts.new == 1 else "are" }} added.</p>{% endif %}
+  <p>This can’t be undone. Copy or download any {{ things }} you want to keep first.</p>
+  <form method="post" action="/leads/{{ lead.id }}/proposal" class="actions">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input type="hidden" name="action" value="apply">
+    <input type="hidden" name="confirmed" value="true">
+    <button class="button" type="submit" autofocus>Apply changes</button>
+    <a class="button quiet" href="{{ back }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

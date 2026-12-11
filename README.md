@@ -56,6 +56,9 @@ feeds, where your data lives, and restoring a backup.
 - Sigma rules and XQL queries on request. Sigma rules are validated with pySigma; XQL is checked
   for structure and unknown fields. Turn a Sigma rule into a matching XQL query (or the other way
   round) with one button.
+- Thorough mode for Sigma and XQL, when a lead matters: Claude maps what the sources describe,
+  writes rules for the gaps, and a second pass drops duplicates, fixes rules that won't run, and
+  lists blind spots. It can also review the rules a lead already has and propose changes.
 - Export leads as a `.7z` hunt package (Markdown, CSV, Sigma, and XQL files), with an optional
   password that also hides the file names. Packages carry each article's title and link, never
   its text, except text you pasted yourself.

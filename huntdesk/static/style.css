@@ -490,8 +490,14 @@ pre.code code { background: none; padding: 0; font-size: inherit; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .actions.centered { justify-content: center; flex-wrap: wrap; }
 .toolbar .pair { margin: 0; align-self: center; font-size: 14px; }
-.panel.extra { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.panel.extra p { margin: 0; flex: 1 1 260px; }
+.detection-write { display: grid; gap: 16px; }
+.write-form p { margin: 6px 0 0; }
+.write-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.coverage details, .proposal details { margin-top: 8px; }
+.coverage summary, .proposal summary { cursor: pointer; }
+.coverage-list, .proposal-list { padding-left: 18px; margin: 8px 0 0; }
+.coverage-list li, .proposal-list li { margin-bottom: 6px; }
+.proposal-list .badge { margin-right: 4px; }
 
 /* Leads charts: one row per bar (name, bar, count), each row a link that filters the list. */
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: -4px 0 14px; }

@@ -27,11 +27,12 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from huntdesk import __version__, backup, export, ioc_edits, lead_charts, news_charts, when
-from huntdesk.ai import keystore, ledger
+from huntdesk.ai import keystore, ledger, thorough
 from huntdesk.ai.client import (
     AIClient,
     AIUnavailable,
     ClaudeAI,
+    DetectionKind,
     ExtendKind,
     FakeAI,
     check_credentials,
@@ -52,6 +53,7 @@ from huntdesk.ai.leadgen import (
     create_from_url,
     create_joint,
     mark_interrupted,
+    now_iso,
     pairs,
     reset,
     source_for_article,
@@ -1316,10 +1318,12 @@ def create_app(config: Config | None = None) -> FastAPI:
         kind: str = Form(...),
         index: int = Form(-1),
         activity: str = Form(""),
+        thorough: bool = Form(False),
     ) -> Response:
         services = svc(request)
         conn = services.conn
-        tab = "xql" if kind in {"sigma_to_xql", "more_xql", "activity_xql"} else "sigma"
+        xql_kinds = {"sigma_to_xql", "more_xql", "activity_xql", "review_xql"}
+        tab = "xql" if kind in xql_kinds else "sigma"
         back = f"/leads/{lead_id}?tab={tab}"
         activity = activity.strip()
         if kind in {"activity_sigma", "activity_xql"}:
@@ -1337,7 +1341,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         lead = get_lead(request, lead_id)
         if lead is None:
             return RedirectResponse("/leads", 303)
-        if kind not in EXTEND_PROGRESS:
+        if kind not in EXTEND_PROGRESS and kind not in {"review_sigma", "review_xql"}:
             return RedirectResponse(back, 303)
         if not services.leads.available:
             return RedirectResponse(_with_notice(back, services.ai_problem), 303)
@@ -1347,13 +1351,78 @@ def create_app(config: Config | None = None) -> FastAPI:
             ledger.check_budget(conn, load_settings(conn).daily_cap_usd)
         except ledger.SpendLimitReached as exc:
             return RedirectResponse(_with_notice(back, str(exc)), 303)
-        started = services.leads.start_extend(
-            lead_id, cast(ExtendKind, kind), index if index >= 0 else None, activity
-        )
+        which = cast(DetectionKind, tab)
+        if kind in {"review_sigma", "review_xql"}:
+            started = services.leads.start_review(lead_id, which)
+        elif thorough and kind in {"more_sigma", "more_xql"}:
+            started = services.leads.start_thorough(lead_id, which)
+        else:
+            started = services.leads.start_extend(
+                lead_id, cast(ExtendKind, kind), index if index >= 0 else None, activity
+            )
         if not started:
             message = "Claude is already working on this lead. Try again when it's done."
             return RedirectResponse(_with_notice(back, message), 303)
         return RedirectResponse(back, 303)
+
+    @app.post("/leads/{lead_id}/proposal", response_model=None)
+    async def lead_proposal(
+        request: Request,
+        lead_id: int,
+        kind: str = Form(...),
+        action: str = Form(...),
+        confirmed: bool = Form(False),
+    ) -> Response:
+        services = svc(request)
+        conn = services.conn
+        if kind not in {"sigma", "xql"} or action not in {"apply", "discard"}:
+            return RedirectResponse(f"/leads/{lead_id}", 303)
+        back = f"/leads/{lead_id}?tab={kind}"
+        lead = get_lead(request, lead_id)
+        if lead is None:
+            return RedirectResponse("/leads", 303)
+        if lead_id in services.leads.progress:
+            message = "Claude is working on this lead. Try again when it's done."
+            return RedirectResponse(_with_notice(back, message), 303)
+        body = json.loads(lead["body"] or "{}")
+        proposal = body.get("proposals", {}).get(kind)
+        if proposal is None:
+            message = "There are no proposed changes to apply."
+            return RedirectResponse(_with_notice(back, message), 303)
+        if action == "discard":
+            with transaction(conn):
+                del body["proposals"][kind]
+                review = body.get("reviews", {}).get(kind)
+                if review is not None:
+                    review["discarded"] = True
+                conn.execute("UPDATE leads SET body = ? WHERE id = ?", (json.dumps(body), lead_id))
+            message = "Discarded the proposed changes. Your rules are as they were."
+            if kind == "xql":
+                message = "Discarded the proposed changes. Your queries are as they were."
+            return RedirectResponse(_with_notice(back, message), 303)
+        counts = thorough.proposal_counts(proposal)
+        if not confirmed and (counts["fix"] or counts["drop"]):
+            return render(
+                request,
+                "confirm_proposal.html",
+                lead=lead,
+                kind=kind,
+                items=proposal["items"],
+                counts=counts,
+                back=back,
+            )
+        most = MAX_SIGMA_RULES if kind == "sigma" else MAX_XQL_QUERIES
+        try:
+            with transaction(conn):
+                applied = thorough.apply_proposal(body, kind, most)
+                conn.execute(
+                    "UPDATE leads SET body = ?, updated_at = ? WHERE id = ?",
+                    (json.dumps(body), now_iso(), lead_id),
+                )
+        except thorough.StaleProposal as exc:
+            conn.execute("UPDATE leads SET body = ? WHERE id = ?", (json.dumps(body), lead_id))
+            return RedirectResponse(_with_notice(back, str(exc)), 303)
+        return RedirectResponse(_with_notice(back, thorough.applied_message(kind, applied)), 303)
 
     @app.get("/leads/{lead_id}/add", response_class=HTMLResponse)
     async def lead_add_page(

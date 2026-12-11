@@ -124,3 +124,71 @@ class ExtraDetections(BaseModel):
 
 class SigmaFix(BaseModel):
     yaml: str = Field(description="The corrected Sigma rule in YAML.")
+
+
+# ---- Thorough detection writing ------------------------------------------------------------
+class Behaviour(BaseModel):
+    stage: str = Field(
+        description="The attack stage, like 'Delivery', 'Execution', 'Persistence', 'Defence "
+        "evasion', 'Collection', or 'Command and control'."
+    )
+    behaviour: str = Field(description="One sentence on the concrete, observable behaviour.")
+    evidence: str = Field(
+        description="A short quote or close paraphrase from the sources that shows it."
+    )
+    telemetry: str = Field(description="The events and fields that would show it.")
+    covered_by: list[str] = Field(
+        description="Titles of existing rules or queries that already detect it. Empty if none."
+    )
+
+
+class ThoroughDraft(BaseModel):
+    behaviours: list[Behaviour] = Field(
+        description="Every detectable behaviour the sources describe, in attack order."
+    )
+    blind_spots: list[str] = Field(
+        description="Behaviour that can't be detected well with the hunter's telemetry, or that "
+        "an attacker could easily vary, one sentence each."
+    )
+    sigma_rules: list[SigmaDraft] = Field(description="New Sigma rules, if the task asks.")
+    xql_queries: list[XqlDraft] = Field(description="New XQL queries, if the task asks.")
+
+
+ReviewAction = Literal["keep", "fix", "drop"]
+
+
+class ItemVerdict(BaseModel):
+    ref: str = Field(description="The ref of the rule or query being judged, like N1 or E2.")
+    action: ReviewAction
+    why: str = Field(
+        description="1-3 plain sentences: whether the sources support it, whether it will run, "
+        "how noisy it will be, whether it duplicates another, and how easy it is to evade."
+    )
+    fixed: str = Field(
+        description="The complete corrected rule or query when action is 'fix'. Empty otherwise."
+    )
+
+
+class CoverageLine(BaseModel):
+    behaviour: str = Field(description="A behaviour from the sources, in a few words.")
+    covered_by: list[str] = Field(
+        description="Titles of the rules or queries that detect it once your changes are made. "
+        "Empty if nothing does."
+    )
+
+
+class DetectionReview(BaseModel):
+    verdicts: list[ItemVerdict]
+    new_sigma_rules: list[SigmaDraft] = Field(
+        description="New Sigma rules that close real gaps, if the task is about Sigma."
+    )
+    new_xql_queries: list[XqlDraft] = Field(
+        description="New XQL queries that close real gaps, if the task is about XQL."
+    )
+    coverage: list[CoverageLine] = Field(
+        description="Every behaviour in the sources, and what detects it after your changes."
+    )
+    blind_spots: list[str] = Field(
+        description="What still can't be detected, or is easy to evade, one sentence each."
+    )
+    summary: str = Field(description="2-3 plain sentences on the set as a whole.")
