@@ -1,0 +1,2080 @@
+/*
+ * Ink components. Every class starts with "ink-" and nothing here styles an app's own classes,
+ * so this file can be dropped into any project. States use attributes where HTML has one
+ * (aria-current, aria-pressed, aria-selected, aria-sort, [open]) and "is-" classes otherwise.
+ *
+ * Tones, for anything that carries a judgement:
+ *   is-bad      red      broken, failing, or dangerous
+ *   is-caution  amber    worth a look
+ *   is-good     green    fine, gone quiet, reassuring
+ *   is-info     blue     neutral facts, such as a live feed
+ *   is-signal   orange   Ink's one signal colour
+ *   (none)      grey     no judgement
+ *
+ * Contents: layout · top bar · rail · panels and headings · facts and stats · meters · chips
+ * and badges · buttons · inputs · segmented · tabs · menus · tables · folds · code · findings ·
+ * source cards · graph nodes · notices and status · empty states · map and globe · legend.
+ */
+
+/* ======================================================================== Layout */
+
+/* On <body>: the footer stays at the bottom of the window on short pages. */
+.ink-app {
+  display: flex;
+  flex-direction: column;
+}
+.ink-app > main {
+  flex: 1 0 auto;
+}
+
+/* width: 100% because the app column is a flexbox: with auto margins and no width, a page or
+   footer would shrink to what it holds. */
+.ink-page {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-12);
+}
+
+/* A sticky rail beside the content. Below 1000px the rail moves above it. */
+.ink-shell {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .ink-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ink-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ink-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ink-row.is-end {
+  justify-content: flex-end;
+}
+.ink-spacer {
+  flex: 1;
+}
+
+.ink-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(var(--ink-cols, 2), minmax(0, 1fr));
+}
+.ink-grid.is-2 {
+  --ink-cols: 2;
+}
+.ink-grid.is-3 {
+  --ink-cols: 3;
+}
+.ink-grid.is-4 {
+  --ink-cols: 4;
+}
+@media (max-width: 1100px) {
+  .ink-grid.is-4 {
+    --ink-cols: 2;
+  }
+}
+@media (max-width: 760px) {
+  .ink-grid {
+    --ink-cols: 1 !important;
+  }
+}
+
+/* A narrow side beside a wide main, with a hairline between: a verdict and its findings. */
+.ink-split {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, var(--ink-split-main, 2.6fr));
+  gap: var(--space-6);
+}
+.ink-split > :first-child {
+  min-width: 0;
+  padding-right: var(--space-6);
+  border-right: var(--hairline);
+}
+.ink-split.is-plain > :first-child {
+  padding-right: 0;
+  border-right: 0;
+}
+@media (max-width: 900px) {
+  .ink-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ink-split > :first-child {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
+/* ======================================================================== Top bar */
+
+.ink-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: var(--topbar-height);
+  padding: 0 var(--space-6);
+  background: var(--bg);
+  border-bottom: var(--hairline);
+}
+/* A little see-through, with the page blurred as it slides under. Only where the browser can
+   blur: see-through without the blur would put page text right behind the bar. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ink-topbar {
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+  }
+}
+/* Solid for people who ask for less transparency or more contrast. Separate queries on
+   purpose: one query a browser doesn't know would switch off the whole list. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .ink-topbar {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.ink-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font: 500 1.25rem / 1 var(--font-display);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ink-brand svg {
+  color: var(--sun);
+  flex: none;
+}
+
+.ink-nav {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-5);
+  align-self: stretch;
+}
+.ink-nav a {
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1px solid transparent;
+  margin-bottom: -1px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.ink-nav a:hover {
+  color: var(--text);
+}
+.ink-nav a[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--sun);
+}
+
+.ink-topbar-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ======================================================================== Rail */
+
+.ink-rail {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--space-6));
+  max-height: calc(100vh - var(--topbar-height) - var(--space-10));
+  overflow-y: auto;
+  font-size: var(--text-sm);
+}
+@media (max-width: 1000px) {
+  .ink-rail {
+    position: static;
+    max-height: none;
+  }
+}
+
+.ink-rail-subject {
+  margin: var(--space-1) 0 var(--space-5);
+  font: 400 var(--text-md) / 1.3 var(--font-mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ink-rail-list {
+  list-style: none;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border-left: var(--hairline);
+}
+.ink-rail-list .ink-rail-list {
+  margin: 0;
+  border-left: 0;
+}
+.ink-rail-list .ink-rail-list a {
+  padding-left: var(--space-6);
+  color: var(--muted);
+}
+
+.ink-rail-list a {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-left: -1px;
+  padding: 5px var(--space-3);
+  border-left: 2px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+.ink-rail-list a:hover {
+  background: var(--hover);
+}
+.ink-rail-list a[aria-current] {
+  border-left-color: var(--sun);
+  background: var(--sun-soft);
+  color: var(--text);
+}
+
+.ink-rail-count {
+  margin-left: auto;
+  font: 400 var(--text-xs) / 1 var(--font-mono);
+  color: var(--muted);
+}
+
+/* ======================================================================== Panels */
+
+.ink-panel {
+  position: relative;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+}
+.ink-panel.is-flush {
+  padding: 0;
+}
+.ink-panel.is-sunken {
+  background: transparent;
+}
+.ink-panel.is-dashed {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Small spaced capitals, for labels everywhere. */
+.ink-label {
+  display: block;
+  margin: 0;
+  font: 500 var(--label-size) / 1.3 var(--font-ui);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* A section heading: "01  KEY FINDINGS ————". Numbering runs through each .ink-sections. */
+.ink-sections {
+  counter-reset: ink-section;
+}
+.ink-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  font: 500 var(--label-size) / 1.2 var(--font-ui);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ink-sections .ink-heading::before {
+  counter-increment: ink-section;
+  content: counter(ink-section, decimal-leading-zero);
+  font: 400 var(--text-xs) / 1 var(--font-mono);
+  letter-spacing: 0;
+  color: var(--sun-text);
+}
+.ink-heading::after {
+  content: '';
+  flex: 1;
+  min-width: var(--space-6);
+  height: 1px;
+  background: var(--border);
+}
+.ink-heading.is-plain::after {
+  content: none;
+}
+.ink-heading-note {
+  font: 400 var(--text-xs) / 1.2 var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* A panel's own top line: heading on the left, actions on the right. */
+.ink-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.ink-panel-head .ink-heading {
+  flex: 1;
+  margin: 0;
+}
+
+.ink-title {
+  font: 400 var(--text-2xl) / 1.1 var(--font-display);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.ink-title.is-mono {
+  font: 400 var(--text-xl) / 1.2 var(--font-mono);
+  letter-spacing: -0.01em;
+}
+
+.ink-muted {
+  color: var(--muted);
+}
+.ink-mono {
+  font-family: var(--font-mono);
+}
+.ink-small {
+  font-size: var(--text-sm);
+}
+.ink-lede {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin: 0 0 var(--space-4);
+}
+
+/* ======================================================================== Facts */
+
+/* A row of facts with hairlines between: PLACE | OWNER | ID | STATUS. */
+.ink-facts {
+  display: grid;
+  grid-template-columns: repeat(var(--ink-cols, 4), minmax(0, 1fr));
+  border-top: var(--hairline);
+}
+.ink-facts + .ink-facts {
+  border-top: var(--hairline);
+}
+.ink-fact {
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-5) 0;
+}
+.ink-fact + .ink-fact {
+  padding-left: var(--space-4);
+  border-left: var(--hairline);
+}
+.ink-fact > .ink-label {
+  margin-bottom: var(--space-2);
+}
+.ink-fact-value {
+  font-size: var(--text-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.ink-fact-sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ink-fact-sub b {
+  color: var(--text);
+  font-weight: 500;
+}
+@media (max-width: 1100px) {
+  .ink-facts {
+    --ink-cols: 2 !important;
+  }
+  .ink-fact:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .ink-facts {
+    --ink-cols: 1 !important;
+  }
+  .ink-fact + .ink-fact {
+    padding-left: 0;
+    border-left: 0;
+    border-top: var(--hairline);
+  }
+}
+
+/* A big number and what it counts. */
+.ink-stat {
+  display: block;
+  font: 300 var(--text-2xl) / 1 var(--font-ui);
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-decoration: none;
+}
+a.ink-stat {
+  margin-bottom: var(--space-2);
+  text-decoration: underline dotted var(--border-strong);
+  text-underline-offset: 5px;
+}
+a.ink-stat:hover {
+  text-decoration-color: var(--sun);
+}
+
+/* A label just above a list, map, or table gets a little room. */
+.ink-label + .ink-meters,
+.ink-label + .ink-map,
+.ink-label + .ink-kv,
+.ink-label + .ink-findings {
+  margin-top: var(--space-3);
+}
+
+/* Key and value pairs. */
+.ink-kv {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.ink-kv dt {
+  color: var(--muted);
+}
+.ink-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ink-kv.is-tight {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+/* ======================================================================== Meters */
+
+/* label · bar · count, in rows. The bar is an SVG so its length needs no inline style:
+   <svg class="ink-meter-bar" viewBox="0 0 100 6" preserveAspectRatio="none">
+     <rect class="ink-meter-fill" width="42" height="6"/></svg> */
+.ink-meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ink-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 32%) minmax(2.5ch, auto);
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+/* Stacked: the name on its own line and the bar under it, for narrow boxes. */
+.ink-meters.is-stacked {
+  gap: var(--space-2);
+}
+.ink-meters.is-stacked .ink-meter {
+  grid-template-columns: minmax(0, 1fr) minmax(2.5ch, auto);
+  gap: 2px var(--space-3);
+}
+.ink-meters.is-stacked .ink-meter-label {
+  grid-column: 1 / -1;
+}
+.ink-meter-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ink-meter-label small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.ink-meter-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+}
+.ink-meter-track {
+  fill: var(--surface-3);
+}
+.ink-meter-fill {
+  fill: var(--sun);
+}
+.ink-meter.is-bad .ink-meter-fill {
+  fill: var(--danger);
+}
+.ink-meter.is-info .ink-meter-fill {
+  fill: var(--info);
+}
+.ink-meter-count {
+  font: 400 var(--text-sm) / 1 var(--font-mono);
+  text-align: right;
+  color: var(--muted);
+}
+
+/* ======================================================================== Chips */
+
+/* A judgement or category: "SENSOR FAULT", "3 / 12 CHECKS". */
+.ink-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 500 var(--text-xs) / 1.5 var(--font-ui);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.ink-chip.is-caps {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ink-chip.is-bad {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ink-chip.is-caution {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.ink-chip.is-good {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.ink-chip.is-info {
+  border-color: var(--info);
+  background: var(--info-soft);
+  color: var(--info);
+}
+.ink-chip.is-signal {
+  border-color: var(--sun);
+  background: var(--sun-soft);
+  color: var(--sun-text);
+}
+.ink-chip.is-solid {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: var(--on-sun);
+}
+.ink-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A tiny mono badge, for codes and short flags: OK, LIVE, ✓ CHECKED, +6. */
+.ink-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font: 400 10px / 16px var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.ink-badge.is-bad {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ink-badge.is-caution {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.ink-badge.is-good {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.ink-badge.is-info {
+  border-color: var(--info);
+  color: var(--info);
+}
+.ink-badge.is-signal {
+  border-color: var(--sun);
+  color: var(--sun-text);
+}
+
+/* A severity dot, as in a findings list. */
+.ink-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.ink-dot.is-bad {
+  background: var(--danger);
+}
+.ink-dot.is-caution {
+  background: var(--warn);
+}
+.ink-dot.is-good {
+  background: var(--ok);
+}
+.ink-dot.is-info {
+  background: var(--info);
+}
+.ink-dot.is-signal {
+  background: var(--sun);
+}
+
+/* Marks where something came from: "RULE", "AI". */
+.ink-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font: 500 9px / 15px var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+/* ======================================================================== Buttons */
+
+.ink-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: 500 var(--text-xs) / 1 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+.ink-button:hover {
+  border-color: var(--text);
+  background: var(--hover);
+}
+.ink-button:disabled,
+.ink-button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* A form that's sending (ink.js sets aria-busy) shows it's working. */
+form[aria-busy='true'] {
+  cursor: progress;
+}
+form[aria-busy='true'] .ink-button {
+  cursor: progress;
+}
+.ink-button.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.ink-button.is-primary:hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+.ink-button.is-signal {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: var(--on-sun);
+  font-weight: 600;
+}
+.ink-button.is-signal:hover {
+  background: color-mix(in srgb, var(--sun) 85%, var(--bg));
+}
+.ink-button.is-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ink-button.is-quiet {
+  border-color: transparent;
+}
+.ink-button.is-quiet:hover {
+  border-color: var(--border-strong);
+}
+.ink-button.is-small {
+  min-height: 26px;
+  padding: 0 var(--space-2);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.ink-button.is-text {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  text-decoration-color: var(--sun);
+  text-underline-offset: 3px;
+}
+.ink-button svg {
+  flex: none;
+}
+
+/* Buttons joined into one, such as Download CSV + its menu. */
+.ink-joined {
+  display: inline-flex;
+}
+.ink-joined > * + * {
+  margin-left: -1px;
+}
+
+/* A small square button with only an icon (copy, close). Give it an aria-label. */
+.ink-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.ink-icon-button:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.ink-icon-button.is-done {
+  color: var(--ok);
+}
+
+/* ======================================================================== Inputs */
+
+.ink-input,
+.ink-select {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.ink-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.ink-input:focus-visible,
+.ink-select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: var(--focus);
+}
+.ink-input.is-mono {
+  font-family: var(--font-mono);
+}
+.ink-input.is-large {
+  min-height: 42px;
+  font-size: var(--text-md);
+}
+
+/* An input with a magnifier in front. */
+.ink-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ink-search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ink-search .ink-input {
+  width: 100%;
+  padding-left: 30px;
+}
+
+.ink-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ink-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ink-check input {
+  accent-color: var(--sun);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+/* ======================================================================== Segmented */
+
+/* A row of choices where one is on: 7d 14d 30d, or Light System Dark. */
+.ink-segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+.ink-segmented button,
+.ink-segmented a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-right: 1px solid var(--border-strong);
+  background: none;
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1 var(--font-mono);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ink-segmented > :last-child {
+  border-right: 0;
+}
+.ink-segmented button:hover,
+.ink-segmented a:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.ink-segmented button[aria-pressed='true'],
+.ink-segmented a[aria-current] {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+.ink-segmented svg {
+  display: block;
+}
+
+/* ======================================================================== Tabs */
+
+.ink-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  border-bottom: var(--hairline);
+  margin-bottom: var(--space-5);
+}
+.ink-tabs a,
+.ink-tabs button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: var(--space-3) 0;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: 500 var(--text-xs) / 1 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ink-tabs a:hover,
+.ink-tabs button:hover {
+  color: var(--text);
+}
+.ink-tabs [aria-current='page'],
+.ink-tabs [aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--sun);
+}
+.ink-tab-count {
+  font: 400 var(--text-xs) / 1 var(--font-mono);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* ======================================================================== Menus */
+
+/* A drop-down built on <details>: <details class="ink-menu"><summary class="ink-button">…
+   </summary><div class="ink-menu-list">…</div></details> */
+.ink-menu {
+  position: relative;
+  display: inline-block;
+}
+.ink-menu > summary {
+  list-style: none;
+}
+.ink-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.ink-menu > summary::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+}
+.ink-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: var(--z-menu);
+  min-width: 180px;
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+.ink-menu-list a,
+.ink-menu-list button,
+.ink-menu-list label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 6px var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ink-menu-list a:hover,
+.ink-menu-list button:hover,
+.ink-menu-list label:hover {
+  background: var(--hover);
+}
+
+/* ======================================================================== Tables */
+
+.ink-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--hairline);
+}
+.ink-table-toolbar .ink-heading {
+  flex: 1;
+  margin: 0;
+}
+.ink-table-toolbar .ink-search {
+  width: min(240px, 100%);
+}
+
+.ink-table-wrap {
+  overflow: auto;
+  max-height: var(--ink-table-max, none);
+}
+
+.ink-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+}
+.ink-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border-bottom: var(--hairline);
+  color: var(--muted);
+  font: 500 var(--label-size) / 1.3 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+.ink-table th.is-num {
+  text-align: right;
+}
+.ink-table td {
+  padding: 7px var(--space-3);
+  border-bottom: var(--hairline);
+  vertical-align: top;
+}
+.ink-table tbody tr:hover td {
+  background: var(--hover);
+}
+.ink-table tr:last-child td {
+  border-bottom: 0;
+}
+.ink-table .is-mono {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+.ink-table .is-num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ink-table .is-nowrap {
+  white-space: nowrap;
+}
+.ink-table .is-clip {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ink-table .is-muted {
+  color: var(--muted);
+}
+
+/* Sortable headers hold a button; aria-sort on the <th> draws the arrow. */
+.ink-table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.ink-table th button::after {
+  content: '↕';
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  opacity: 0.45;
+}
+.ink-table th[aria-sort='ascending'] button::after {
+  content: '↑';
+  color: var(--sun-text);
+  opacity: 1;
+}
+.ink-table th[aria-sort='descending'] button::after {
+  content: '↓';
+  color: var(--sun-text);
+  opacity: 1;
+}
+.ink-table th button:hover {
+  color: var(--text);
+}
+
+/* A full-width row that splits the table: "NOT SEEN IN THE LAST 7 DAYS · 14 ROWS". */
+.ink-table .ink-table-divider td {
+  padding: 6px var(--space-3);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 500 var(--label-size) / 1.3 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ink-table tr.is-faded td {
+  color: var(--muted);
+}
+
+.ink-table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: var(--hairline);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* ======================================================================== Folds */
+
+/* A collapsible section on <details>, with a turning arrow. */
+.ink-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  list-style: none;
+  cursor: pointer;
+}
+.ink-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.ink-fold > summary::before {
+  content: '';
+  flex: none;
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  border-right: 0;
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+.ink-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+.ink-fold > summary .ink-heading {
+  flex: 1;
+  margin: 0;
+}
+.ink-fold[open] > summary {
+  margin-bottom: var(--space-4);
+}
+
+/* A list of folds that each look like a row: the HTTP servers list. */
+.ink-fold.is-row {
+  border: var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.ink-fold.is-row + .ink-fold.is-row {
+  margin-top: var(--space-2);
+}
+.ink-fold.is-row > summary {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+.ink-fold.is-row[open] > summary {
+  margin-bottom: 0;
+  border-bottom: var(--hairline);
+}
+.ink-fold-body {
+  padding: var(--space-3);
+}
+
+/* ======================================================================== Code */
+
+.ink-code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  max-height: var(--ink-code-max, 280px);
+  overflow: auto;
+  background: var(--bg);
+  border: var(--hairline);
+  border-left: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 400 var(--text-sm) / 1.55 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ink-code.is-bad {
+  border-left-color: var(--danger);
+}
+.ink-code.is-signal {
+  border-left-color: var(--sun);
+}
+
+/* A response: what and when on the left, the raw text on the right. */
+.ink-response {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 3.2fr) auto;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: var(--hairline);
+  font-size: var(--text-sm);
+}
+.ink-response:last-child {
+  border-bottom: 0;
+}
+.ink-response-what {
+  margin: 0 0 var(--space-1);
+  font: 400 var(--text-md) / 1.2 var(--font-mono);
+}
+@media (max-width: 900px) {
+  .ink-response {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ======================================================================== Findings */
+
+.ink-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ink-finding {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--hairline);
+}
+.ink-finding:first-child {
+  padding-top: 0;
+}
+.ink-finding:last-child {
+  border-bottom: 0;
+}
+.ink-finding > .ink-dot {
+  margin-top: 0.45em;
+}
+.ink-finding-title {
+  font-weight: 500;
+}
+.ink-finding-title .ink-marker {
+  margin-left: var(--space-1);
+}
+.ink-finding-body {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ink-finding-from {
+  grid-column: 2;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+}
+.ink-finding-action {
+  grid-column: 3;
+  grid-row: 1;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* A verdict beside the findings: a chip, a few lines, and how sure. */
+.ink-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.ink-verdict-call {
+  font: 400 var(--text-xl) / 1.15 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.ink-verdict-call.is-bad {
+  color: var(--danger);
+}
+.ink-verdict-call.is-caution {
+  color: var(--warn);
+}
+.ink-verdict-call.is-good {
+  color: var(--ok);
+}
+
+/* ======================================================================== Source cards */
+
+/* One outside source's view: name, when, links, then what it said. */
+.ink-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius);
+}
+.ink-source-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.ink-source-name {
+  margin: 0;
+  font: 600 var(--label-size) / 1.3 var(--font-ui);
+  letter-spacing: var(--label-track);
+  text-transform: uppercase;
+  color: var(--text);
+}
+.ink-source-when {
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.3 var(--font-mono);
+}
+.ink-source-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+  font-size: var(--text-xs);
+}
+.ink-source-call {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+.ink-source-call.is-bad {
+  color: var(--danger);
+}
+.ink-source-call.is-caution {
+  color: var(--warn);
+}
+.ink-source-call.is-good {
+  color: var(--ok);
+}
+.ink-source.is-off {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* ======================================================================== Graph nodes */
+
+/* A box in a diagram of linked things: a head, then label · value rows. */
+.ink-node {
+  min-width: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: var(--text-xs);
+}
+.ink-node-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface-3);
+  font: 500 var(--text-sm) / 1.3 var(--font-mono);
+}
+.ink-node-head .ink-badge {
+  margin-left: auto;
+}
+.ink-node-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  border-bottom: var(--hairline);
+  font-family: var(--font-mono);
+}
+.ink-node-row:last-child {
+  border-bottom: 0;
+}
+.ink-node-row > :last-child {
+  margin-left: auto;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ink-node-row:hover,
+.ink-node-row.is-lit {
+  background: var(--sun-soft);
+}
+.ink-node.is-signal {
+  border-color: var(--sun);
+}
+.ink-node.is-signal > .ink-node-head {
+  background: var(--sun);
+  border-bottom-color: var(--sun);
+  color: var(--on-sun);
+}
+.ink-node.is-signal > .ink-node-head .ink-badge {
+  border-color: currentColor;
+  color: inherit;
+}
+.ink-node-group {
+  padding: var(--space-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+.ink-node-group > .ink-label {
+  margin: 0 0 var(--space-2);
+  font-size: 9px;
+}
+
+/* ======================================================================== Notices */
+
+.ink-notice {
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline);
+  border-left: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.ink-notice.is-bad {
+  border-left-color: var(--danger);
+}
+.ink-notice.is-caution {
+  border-left-color: var(--warn);
+}
+.ink-notice.is-good {
+  border-left-color: var(--ok);
+}
+.ink-notice.is-signal {
+  border-left-color: var(--sun);
+}
+.ink-notice > :last-child {
+  margin-bottom: 0;
+}
+
+/* Where scripts announce what just happened ("Copied"). Give it role="status". */
+.ink-status {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  z-index: var(--z-menu);
+  transform: translateX(-50%);
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: opacity var(--dur) var(--ease);
+}
+.ink-status:empty {
+  opacity: 0;
+  pointer-events: none;
+  padding: 0;
+}
+
+/* ======================================================================== Empty */
+
+.ink-empty {
+  padding: var(--space-8) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.ink-empty strong,
+.ink-empty-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--text);
+  font: 400 var(--text-lg) / 1.3 var(--font-display);
+}
+.ink-empty > :last-child {
+  margin-bottom: 0;
+}
+
+/* ======================================================================== Map and globe */
+
+/* A flat world map drawn as an SVG, with a marked place. */
+.ink-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ink-map-land {
+  fill: var(--surface-3);
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ink-map-grid {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2;
+  stroke-dasharray: 4 14;
+}
+.ink-map-mark {
+  fill: var(--sun);
+}
+.ink-map-ring {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-map-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ink-ping 2.4s var(--ease) infinite;
+  }
+}
+@keyframes ink-ping {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* The wireframe globe behind the page (ink-globe.js draws it). Wide windows only. */
+.ink-globe {
+  display: none;
+}
+@media (min-width: 900px) {
+  .ink-globe {
+    display: block;
+    position: fixed;
+    right: -6vw;
+    bottom: -10vw;
+    z-index: -1;
+    width: min(52vw, 720px);
+    aspect-ratio: 1;
+    pointer-events: none;
+  }
+}
+.ink-behind {
+  position: relative;
+  isolation: isolate;
+}
+
+/* ======================================================================== Legend */
+
+.ink-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.ink-legend-line {
+  display: inline-block;
+  width: 24px;
+  height: 0;
+  border-top: 2px solid var(--border-strong);
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+.ink-legend-line.is-info {
+  border-top-color: var(--info);
+}
+.ink-legend-line.is-signal {
+  border-top-color: var(--sun);
+}
+.ink-legend-line.is-dashed {
+  border-top-style: dashed;
+}
+
+/* ======================================================================== Footer */
+
+.ink-footer {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6) var(--space-8);
+  border-top: var(--hairline);
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.5 var(--font-mono);
+  letter-spacing: 0.06em;
+}
+
+/* A spinner for work under way. With reduced motion it holds still. */
+.ink-spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--sun);
+  border-radius: 50%;
+  vertical-align: -0.15em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-spinner {
+    animation: ink-spin 0.9s linear infinite;
+  }
+}
+@keyframes ink-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A progress bar: role="progressbar" on .ink-progress, the share as the fill rect's width
+   (0 to 100, an attribute, so no inline style is needed). .is-unknown sweeps instead. */
+.ink-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.ink-progress svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ink-progress-track {
+  fill: var(--surface-3);
+}
+.ink-progress-fill {
+  fill: var(--sun);
+}
+.ink-progress.is-unknown .ink-progress-fill {
+  width: 30px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-progress-fill {
+    transition: width 0.4s var(--ease);
+  }
+  .ink-progress.is-unknown .ink-progress-fill {
+    animation: ink-sweep 1.6s var(--ease) infinite;
+  }
+}
+@keyframes ink-sweep {
+  from {
+    transform: translateX(-30px);
+  }
+  to {
+    transform: translateX(100px);
+  }
+}
+
+/* Previous · Page 2 of 5 · Next under a paged table (ink.js fills it). */
+.ink-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.ink-pager[hidden] {
+  display: none;
+}
+
+/* ======================================================================== Icons */
+
+/* <svg class="ink-i" width="14" height="14" aria-hidden="true"><use href="ink/ink-icons.svg#search"></use></svg> */
+.ink-i {
+  flex: none;
+  vertical-align: -0.15em;
+}
+
+/* ======================================================================== Switch */
+
+/* An on/off setting that takes effect at once. A real checkbox, so keyboards and screen
+   readers know it: <label class="ink-check"><input class="ink-switch" type="checkbox"
+   role="switch"> Send alerts by email</label>. Square, like the rest of Ink. (input.ink-switch
+   so it wins over .ink-check input.) */
+input.ink-switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.ink-switch::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+input.ink-switch:checked {
+  border-color: var(--sun);
+  background: var(--sun);
+}
+.ink-switch:checked::before {
+  background: var(--on-sun);
+  transform: translateX(18px);
+}
+.ink-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-switch,
+  .ink-switch::before {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .ink-switch::before {
+    background: ButtonText;
+  }
+  .ink-switch:checked::before {
+    background: Highlight;
+  }
+}
+
+/* ======================================================================== Dialog */
+
+/* A question that needs an answer before going on, on a real <dialog>. Open it with a button
+   that has data-ink-dialog-open="dialog-id"; any button with data-ink-dialog-close (or a
+   <form method="dialog">) closes it, and the browser puts focus back where it was. */
+.ink-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--space-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.ink-dialog.is-wide {
+  width: min(760px, calc(100vw - 32px));
+}
+.ink-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.ink-dialog > h2 {
+  margin: 0 0 var(--space-3);
+  font: 400 var(--text-xl) / 1.2 var(--font-display);
+}
+.ink-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+
+/* ======================================================================== Heatmap */
+
+/* A calendar of days, busier days darker in the signal colour, such as days spent studying. Seven
+   rows (Monday first), one column per week. Cells take is-0 to is-4, or is-future. The grid
+   is a picture to screen readers (role="img" and an aria-label that says what it shows);
+   each cell's title gives the day and count to a pointer. */
+.ink-heatmap {
+  --ink-heat-cell: 12px;
+  --ink-heat-gap: 3px;
+  display: grid;
+  gap: var(--space-1);
+  justify-content: start;
+  overflow-x: auto;
+}
+.ink-heatmap-months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--ink-heat-cell);
+  column-gap: var(--ink-heat-gap);
+  height: 1.2em;
+  margin-left: calc(2.6em + var(--space-2));
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.2 var(--font-mono);
+  white-space: nowrap;
+}
+.ink-heatmap-body {
+  display: flex;
+  gap: var(--space-2);
+}
+.ink-heatmap-days {
+  display: grid;
+  grid-template-rows: repeat(7, var(--ink-heat-cell));
+  row-gap: var(--ink-heat-gap);
+  width: 2.6em;
+  color: var(--muted);
+  font: 400 var(--text-xs) / var(--ink-heat-cell) var(--font-mono);
+}
+.ink-heatmap-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, var(--ink-heat-cell));
+  grid-auto-columns: var(--ink-heat-cell);
+  gap: var(--ink-heat-gap);
+}
+.ink-heat {
+  display: inline-block;
+  width: var(--ink-heat-cell);
+  height: var(--ink-heat-cell);
+  border-radius: 1px;
+  background: var(--surface-3);
+}
+.ink-heat.is-1 {
+  background: color-mix(in srgb, var(--sun) 30%, var(--surface-3));
+}
+.ink-heat.is-2 {
+  background: color-mix(in srgb, var(--sun) 55%, var(--surface-3));
+}
+.ink-heat.is-3 {
+  background: color-mix(in srgb, var(--sun) 78%, var(--surface-3));
+}
+.ink-heat.is-4 {
+  background: var(--sun);
+}
+.ink-heat.is-future {
+  background: transparent;
+  outline: 1px dashed var(--border);
+  outline-offset: -1px;
+}
+.ink-heatmap-key {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: calc(2.6em + var(--space-2));
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.ink-heatmap-key .ink-heat {
+  width: 10px;
+  height: 10px;
+}
+.ink-heatmap-key > span:first-child {
+  margin-right: var(--space-1);
+}
+.ink-heatmap-key > span:last-child {
+  margin-left: var(--space-1);
+}
+@media (forced-colors: active) {
+  .ink-heat {
+    forced-color-adjust: none;
+  }
+}
+
+/* ======================================================================== Bars */
+
+/* A small column chart: one bar per day or group, with its count above and its name below.
+   Bars are SVG rects, so their heights are attributes, not inline styles:
+   <li><svg class="ink-bars-plot" viewBox="0 0 16 64" preserveAspectRatio="none">
+   <rect class="ink-bars-fill" x="0" y="24" width="16" height="40"/></svg> … </li>
+   Give the list an aria-label that sums it up; counts and names are real text. */
+.ink-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(36px, 1fr);
+  gap: var(--space-1);
+  max-width: 460px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ink-bars > li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+.ink-bars-count {
+  font: 400 var(--text-sm) / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ink-bars-plot {
+  display: block;
+  width: 16px;
+  height: 64px;
+  border-bottom: var(--hairline);
+}
+.ink-bars-fill {
+  fill: var(--sun);
+}
+.ink-bars-name {
+  color: var(--muted);
+  font: 500 var(--label-size) / 1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ink-bars > li.is-current .ink-bars-name {
+  color: var(--sun-text);
+}
+
+/* ======================================================================== Cards */
+
+/* A list of things to read and act on, such as articles: each card has a checkbox to pick
+   it, a serif title, a line of plain facts, and a summary. The bar above acts on the picked
+   ones. Wrap both in <form data-ink-bulk="ids">, naming the checkboxes (ids if left empty). */
+.ink-bulkbar {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--space-2));
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline);
+  background: var(--surface);
+}
+.ink-bulkbar-count {
+  color: var(--muted);
+  font: 400 var(--text-sm) / 1 var(--font-mono);
+}
+.ink-bulkbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.ink-cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ink-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--hairline);
+  background: var(--surface);
+}
+.ink-card:has(.ink-card-pick:checked) {
+  border-color: var(--sun);
+}
+.ink-card-pick {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 4px 0 0;
+  accent-color: var(--sun);
+}
+.ink-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.ink-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ink-card-title {
+  margin: 0 0 var(--space-1);
+  font: 400 var(--text-lg) / 1.3 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.ink-card-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+.ink-card-title a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--sun);
+}
+.ink-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.4 var(--font-mono);
+}
+.ink-card-summary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ======================================================================== Version */
+
+/* The app's version, small and quiet, usually linking to what's new: a square and spaced
+   capitals. <a class="ink-version" href="…"><span class="ink-version-mark"></span>v2026.12.12</a> */
+.ink-version {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font: 500 var(--label-size) / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+a.ink-version:hover {
+  border-color: var(--text);
+  color: var(--text);
+}
+.ink-version-mark {
+  width: 6px;
+  height: 6px;
+  background: var(--sun);
+}
+
+/* ======================================================================== Backdrops */
+
+/* The wall of code: ink-codewall.js draws it on a canvas behind the page, from the text in a
+   <template data-ink-codewall> the app supplies, and fades it behind the reading column. */
+.ink-codewall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* A big outlined glyph behind the page on wide screens: any character or short word, from
+   data-ink-glyph="墨" on the page's <main>. One clean outline whatever the font: the stroke
+   is drawn first, twice as thick, then the glyph is filled with the page colour, hiding the
+   half that falls inside (and the joins between overlapping strokes). */
+@media (min-width: 900px) {
+  /* The element itself must not start a stacking context (no position, isolation, or
+     z-index), so the glyph goes behind the whole page, footer included, not just <main>. */
+  [data-ink-glyph]::before {
+    content: attr(data-ink-glyph);
+    position: fixed;
+    right: -4vw;
+    bottom: -6vw;
+    z-index: -1;
+    max-width: 100vw;
+    overflow: hidden;
+    color: var(--bg);
+    font: 900 min(46vw, 640px) / 1 var(--font-display);
+    white-space: nowrap;
+    pointer-events: none;
+    -webkit-text-stroke: 2px var(--border);
+    paint-order: stroke fill;
+  }
+  [data-ink-glyph]:lang(zh)::before {
+    font-family: var(--font-cjk-serif), serif; /* always serif: it's decoration */
+  }
+}
+@media (forced-colors: active) {
+  [data-ink-glyph]::before {
+    content: none;
+  }
+}
+
+@media print {
+  .ink-codewall,
+  [data-ink-glyph]::before {
+    display: none;
+  }
+}

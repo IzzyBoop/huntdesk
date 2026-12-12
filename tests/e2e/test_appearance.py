@@ -1,81 +1,61 @@
-from __future__ import annotations
+"""Hunt Desk wears Ink: light, dark, or the same as the computer, with a wall of code behind
+the page. The Ink package's own tests cover the parts in detail; these check Hunt Desk's use."""
 
-import re
+from __future__ import annotations
 
 from playwright.sync_api import Page, expect
 
-ANY = re.compile(".*")
 
-
-def _look(page: Page, palette: str | None, style: str | None = None) -> None:
+def _palette(page: Page, palette: str, mode: str) -> None:
     html = page.locator("html")
-    if palette is None:
-        expect(html).not_to_have_attribute("data-palette", ANY)
-    else:
-        expect(html).to_have_attribute("data-palette", palette)
-    if style is None:
-        expect(html).not_to_have_attribute("data-style", ANY)
-    else:
-        expect(html).to_have_attribute("data-style", style)
+    expect(html).to_have_attribute("data-palette", palette)
+    expect(html).to_have_attribute("data-theme-mode", mode)
 
 
-def test_pick_a_colour_theme_and_the_ink_look(page: Page, server: str) -> None:
+def test_light_dark_or_the_computers_choice_is_remembered(page: Page, server: str) -> None:
     page.emulate_media(color_scheme="light")
-    page.goto(f"{server}/settings")
-    appearance = page.get_by_role("region", name="Appearance")
-    expect(appearance).to_be_visible()
-    _look(page, None)  # Hunt Desk's own colours to start
-
-    appearance.get_by_label("Colour theme").select_option(label="Catppuccin")
-    _look(page, "catppuccin-latte")
-    variant = appearance.get_by_label("Dark version")
-    expect(variant).to_be_visible()
-    variant.select_option(label="Mocha")
-    appearance.get_by_label("Light or dark").select_option(label="Dark")
-    _look(page, "catppuccin-mocha")
-    expect(page.get_by_role("button", name="Theme: dark")).to_be_visible()
-
-    # It's remembered on every page.
     page.goto(f"{server}/news")
-    _look(page, "catppuccin-mocha")
-
-    # The header button steps through system, light, and dark, and the palette follows.
-    page.get_by_role("button", name="Theme: dark").click()  # → follow the system (light)
-    _look(page, "catppuccin-latte")
+    _palette(page, "ink-paper", "system")  # follows the computer to start
     page.emulate_media(color_scheme="dark")  # the computer switches to dark
-    _look(page, "catppuccin-mocha")
+    _palette(page, "ink", "system")
 
-    # Nord has one dark version, so there's nothing to pick.
+    top = page.get_by_role("banner").get_by_role("group", name="Theme")
+    expect(top.get_by_role("button", name="Same as this computer")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    top.get_by_role("button", name="Light").click()
+    _palette(page, "ink-paper", "light")
+    expect(page.get_by_role("status").filter(has_text="Theme: Light")).to_be_attached()
+
+    # It sticks across pages, and the switch in Settings shows the same choice.
     page.goto(f"{server}/settings")
-    appearance.get_by_label("Colour theme").select_option(label="Nord")
-    expect(appearance.get_by_label("Dark version")).to_be_hidden()
-    _look(page, "nord")
-
-    # Ink has its own colours, so the colour theme goes away while it's on.
-    appearance.get_by_label("Look").select_option(label="Ink")
-    _look(page, "ink", "ink")
-    expect(appearance.get_by_label("Colour theme")).to_be_hidden()
-    appearance.get_by_label("Light or dark").select_option(label="Light")
-    _look(page, "ink-paper", "ink")
+    _palette(page, "ink-paper", "light")
+    appearance = page.get_by_role("region", name="Appearance").get_by_role("group", name="Theme")
+    expect(appearance.get_by_role("button", name="Light")).to_have_attribute("aria-pressed", "true")
+    appearance.get_by_role("button", name="Dark").click()
+    _palette(page, "ink", "dark")
+    expect(top.get_by_role("button", name="Dark")).to_have_attribute("aria-pressed", "true")
     page.reload()
-    _look(page, "ink-paper", "ink")
-    expect(appearance.get_by_label("Look")).to_have_value("ink")
-
-    # Back to Classic brings Nord back.
-    appearance.get_by_label("Look").select_option(label="Classic")
-    _look(page, "nord-light")
-    expect(appearance.get_by_label("Colour theme")).to_have_value("nord")
+    _palette(page, "ink", "dark")
 
 
-def test_junk_in_storage_falls_back_to_hunt_desk_colours(page: Page, server: str) -> None:
+def test_a_choice_saved_by_the_old_look_carries_over(page: Page, server: str) -> None:
+    """Before Ink, Hunt Desk kept light or dark under the same name, so nobody's choice is lost;
+    anything else left over (such as an old colour theme) is ignored."""
+    page.emulate_media(color_scheme="light")
     page.goto(f"{server}/news")
-    page.evaluate("localStorage.setItem('huntdesk-light', 'Nord <b>')")
+    page.evaluate(
+        "localStorage.setItem('huntdesk-theme', 'dark');"
+        "localStorage.setItem('huntdesk-light', 'Nord <b>')"
+    )
     page.reload()
-    _look(page, None)
+    _palette(page, "ink", "dark")
+    page.evaluate("localStorage.setItem('huntdesk-theme', 'junk')")
+    page.reload()
+    _palette(page, "ink-paper", "system")
 
 
-GLOBE = "canvas.ink-globe"
-SNAPSHOT = "c => c.toDataURL()"
+WALL = "canvas.ink-codewall"
 DRAWN = """c => {
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let n = 0;
@@ -84,84 +64,19 @@ DRAWN = """c => {
 }"""
 
 
-def _ink_settings(page: Page, server: str) -> None:
+def test_a_wall_of_code_sits_behind_the_page(page: Page, server: str) -> None:
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(f"{server}/settings")
-    page.get_by_role("region", name="Appearance").get_by_label("Look").select_option(label="Ink")
-
-
-def test_the_ink_globe_turns_and_stays_out_of_the_way(page: Page, server: str) -> None:
-    page.emulate_media(reduced_motion="no-preference")
-    _ink_settings(page, server)
-    globe = page.locator(GLOBE)
-    expect(globe).to_have_attribute("data-ready", "true")
-    expect(globe).to_have_attribute("aria-hidden", "true")
-    assert globe.evaluate(DRAWN) > 1000  # the countries are drawn
-    before = globe.evaluate(SNAPSHOT)
+    wall = page.locator(WALL)
+    expect(wall).to_have_attribute("data-ready", "true")
+    expect(wall).to_have_attribute("aria-hidden", "true")
+    assert wall.evaluate(DRAWN) > 20000  # lines of code, not a blank sheet
+    # The old spinning globe is gone.
+    expect(page.locator("canvas.ink-globe")).to_have_count(0)
+    # It holds still.
+    before = wall.evaluate("c => c.toDataURL()")
     page.wait_for_timeout(600)
-    assert globe.evaluate(SNAPSHOT) != before  # and it turns
-
-    # Narrow windows don't get it at all.
-    page.set_viewport_size({"width": 800, "height": 900})
-    expect(globe).to_have_count(0)
-    page.set_viewport_size({"width": 1280, "height": 900})
-    expect(globe).to_have_attribute("data-ready", "true")
-
-    # Nor does the Classic look.
-    appearance = page.get_by_role("region", name="Appearance")
-    appearance.get_by_label("Look").select_option(label="Classic")
-    expect(globe).to_have_count(0)
-
-
-def test_the_ink_globe_holds_still_for_reduced_motion(page: Page, server: str) -> None:
-    page.emulate_media(reduced_motion="reduce")
-    _ink_settings(page, server)
-    globe = page.locator(GLOBE)
-    expect(globe).to_have_attribute("data-ready", "true")
-    assert globe.evaluate(DRAWN) > 1000
-    before = globe.evaluate(SNAPSHOT)
-    page.wait_for_timeout(600)
-    assert globe.evaluate(SNAPSHOT) == before
-
-
-CODE = "canvas.ink-code"
-# How much ink is in a vertical strip of the canvas, between two fractions of its width.
-INK_IN = """(c, [from, to]) => {
-  const x = Math.round(c.width * from), w = Math.max(1, Math.round(c.width * (to - from)));
-  const d = c.getContext('2d').getImageData(x, 0, w, c.height).data;
-  let n = 0;
-  for (let i = 3; i < d.length; i += 4) n += d[i];
-  return n / (w * c.height);
-}"""
-
-
-def test_ink_draws_code_behind_the_page_instead_of_graph_paper(page: Page, server: str) -> None:
-    page.emulate_media(reduced_motion="no-preference")
-    _ink_settings(page, server)
-    code = page.locator(CODE)
-    expect(code).to_have_attribute("data-ready", "true")
-    expect(code).to_have_attribute("aria-hidden", "true")
-    assert code.evaluate(DRAWN) > 20000  # lines of code, not a blank sheet
-    assert page.evaluate("getComputedStyle(document.body).backgroundImage") == "none"
-    expect(page.locator(GLOBE)).to_have_attribute("data-ready", "true")  # the globe stays
-
-    # It fades behind the reading column, so text there stays easy to read.
-    margin = code.evaluate(INK_IN, [0.0, 0.12])
-    middle = code.evaluate(INK_IN, [0.4, 0.6])
-    assert margin > 3 * middle, (margin, middle)
-
-    # It holds still: only the globe moves.
-    before = code.evaluate(SNAPSHOT)
-    page.wait_for_timeout(600)
-    assert code.evaluate(SNAPSHOT) == before
-
-    # Narrow windows keep it; the Classic look doesn't have it.
-    page.set_viewport_size({"width": 420, "height": 800})
-    expect(code).to_have_attribute("data-ready", "true")
-    page.set_viewport_size({"width": 1280, "height": 900})
-    appearance = page.get_by_role("region", name="Appearance")
-    appearance.get_by_label("Look").select_option(label="Classic")
-    expect(code).to_have_count(0)
+    assert wall.evaluate("c => c.toDataURL()") == before
 
 
 def test_clicking_the_name_turns_it_into_thruntpunt_and_back(page: Page, server: str) -> None:

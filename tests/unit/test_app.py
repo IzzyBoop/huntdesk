@@ -310,7 +310,7 @@ def test_new_articles_get_scored_after_a_check(client: TestClient) -> None:
     assert "Not scored yet" not in page.text
     assert "Why:" in page.text
     # FakeAI scores the macOS stealer highest, so it leads when sorted by score.
-    first_title = re.search(r'class="card-title"><a [^>]*>([^<]+)<', page.text).group(1)
+    first_title = re.search(r'class="ink-card-title"><a [^>]*>([^<]+)<', page.text).group(1)
     assert "macOS stealer" in first_title
 
 

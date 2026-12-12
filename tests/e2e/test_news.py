@@ -80,7 +80,7 @@ def test_import_feeds_and_read_the_news(page: Page, server: str, opml_path: Path
 
     page.get_by_role("link", name="News", exact=True).click()
     expect(page.locator(".page-head p")).to_have_text(re.compile(r"^4 articles\."))
-    first = page.locator(".card-title").first
+    first = page.locator(".ink-card-title").first
     expect(first).to_have_text("Hunting for suspicious LaunchAgents")  # newest first
 
     page.get_by_label("Search", exact=True).fill("osascript")
@@ -108,26 +108,14 @@ def test_bulk_dismiss_confirms_and_can_be_undone(page: Page, server: str, opml_p
     expect(page.get_by_role("status", name="Result")).to_contain_text("Restored 4 articles.")
 
 
-def test_theme_toggle_cycles_and_is_remembered(page: Page, server: str) -> None:
-    page.goto(f"{server}/news")
-    toggle = page.get_by_role("button", name="Theme:")
-    expect(toggle).to_have_text("Theme: system")
-    toggle.click()
-    expect(toggle).to_have_text("Theme: light")
-    toggle.click()
-    expect(toggle).to_have_text("Theme: dark")
-    page.reload()
-    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-
-
 def test_scores_show_and_sort_and_filter(page: Page, server: str, opml_path: Path) -> None:
     _import_and_wait(page, server, opml_path)
     page.goto(f"{server}/news")
     expect(page.get_by_text("Not scored yet")).to_have_count(0)
     page.get_by_label("Sort").select_option("score")
     page.get_by_role("button", name="Apply").click()
-    first = page.locator(".card").first
-    expect(first.locator(".card-title")).to_contain_text("macOS stealer")
+    first = page.locator(".ink-card").first
+    expect(first.locator(".ink-card-title")).to_contain_text("macOS stealer")
     expect(first.locator(".score")).to_contain_text("High")
     expect_chips_at_the_right_edge(page, ".score")
     expect(first.get_by_role("link", name="T1059.002")).to_have_attribute(
@@ -177,7 +165,7 @@ def test_news_charts_filter_and_sort(page: Page, server: str, opml_path: Path) -
 
     page.get_by_label("Feed").select_option(label="Example Atom Blog")
     page.get_by_role("button", name="Apply").click()
-    expect(page.locator(".card-title")).to_have_text(["Hunting for suspicious LaunchAgents"])
+    expect(page.locator(".ink-card-title")).to_have_text(["Hunting for suspicious LaunchAgents"])
     page.get_by_role("link", name="Feed: Example Atom Blog (remove this filter)").click()
     expect(page.locator(".page-head p")).to_have_text(re.compile(r"^4 articles\."))
 

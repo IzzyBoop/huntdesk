@@ -16,7 +16,7 @@
 
 {# Says what the tag colours mean, above a list of cards. #}
 {% macro tag_key(huntable=true, techniques=true) -%}
-<p class="tag-key muted small">Tag colours:
+<p class="tag-key ink-muted ink-small">Tag colours:
   {% if huntable %}<span class="tag tag-hunt">{{ status_icon('done') }}Huntable</span>{% endif %}
   <span class="tag tag-platform">Platform</span>
   <span class="tag tag-name">Malware or actor</span>

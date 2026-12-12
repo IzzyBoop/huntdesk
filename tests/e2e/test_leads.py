@@ -172,7 +172,7 @@ def test_new_lead_from_a_link_and_from_pasted_text(page: Page, server: str) -> N
     expect(page.get_by_text("Text you pasted")).to_be_visible()
 
     page.get_by_role("link", name="← All leads").click()
-    expect(page.locator(".card-title")).to_have_count(2)
+    expect(page.locator(".ink-card-title")).to_have_count(2)
 
 
 def test_matching_queries_and_more_sigma_rules(page: Page, server: str, opml_path: Path) -> None:
@@ -304,7 +304,7 @@ def test_charts_filter_and_sort_the_leads(page: Page, server: str, opml_path: Pa
     # Sorting by hunt value puts the scored article first.
     value.get_by_role("link", name="Sort by this").click()
     expect(page.get_by_label("Sort")).to_have_value("value")
-    first = page.locator(".card-title").first
+    first = page.locator(".ink-card-title").first
     expect(first).to_have_text(f"Hunt: {STEALER}")
 
     # Folding the charts is remembered.

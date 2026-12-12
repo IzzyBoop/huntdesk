@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Delete indicators?{% endblock %}
 {% block content %}
-<section class="confirm" aria-labelledby="confirm-title">
+<section class="ink-panel confirm" aria-labelledby="confirm-title">
   <h1 id="confirm-title">Delete {{ count }} {{ "indicator" if count == 1 else "indicators" }}?</h1>
   <p>{{ "It’s" if count == 1 else "They’re" }} removed from “{{ lead.title }}”, its CSV, and its exports. Updating the lead with a new article won’t bring {{ "it" if count == 1 else "them" }} back. This can’t be undone, but you can add an indicator again by hand.</p>
   <ul class="plain">
-    {% for i in shown %}<li><span class="mono">{{ i.defanged }}</span> <span class="muted small">({{ type_labels.get(i.type, i.type) }})</span></li>{% endfor %}
-    {% if count > shown | length %}<li class="muted">…and {{ count - shown | length }} more</li>{% endif %}
+    {% for i in shown %}<li><span class="ink-mono">{{ i.defanged }}</span> <span class="ink-muted ink-small">({{ type_labels.get(i.type, i.type) }})</span></li>{% endfor %}
+    {% if count > shown | length %}<li class="ink-muted">…and {{ count - shown | length }} more</li>{% endif %}
   </ul>
   <form method="post" action="/leads/{{ lead.id }}/iocs/delete" class="actions">
     {% for p in picks %}<input type="hidden" name="picks" value="{{ p }}">{% endfor %}
     <input type="hidden" name="confirmed" value="true">
-    <button class="button danger" type="submit" autofocus>Delete {{ count }}</button>
-    <a class="button quiet" href="{{ back }}">Cancel</a>
+    <button class="ink-button is-danger" type="submit" autofocus>Delete {{ count }}</button>
+    <a class="ink-button" href="{{ back }}">Cancel</a>
   </form>
 </section>
 {% endblock %}

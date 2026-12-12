@@ -4,7 +4,7 @@
 {% set many = "Sigma rules" if kind == 'sigma' else "XQL queries" %}
 {% block title %}Apply the review’s changes?{% endblock %}
 {% block content %}
-<section class="confirm" aria-labelledby="confirm-title">
+<section class="ink-panel confirm" aria-labelledby="confirm-title">
   <h1 id="confirm-title">Apply the review’s changes?</h1>
   {% if counts.drop %}
   <p><strong>{{ counts.drop }} {{ one if counts.drop == 1 else many }} {{ "is" if counts.drop == 1 else "are" }} deleted</strong> from “{{ lead.title }}”:</p>
@@ -20,8 +20,8 @@
     <input type="hidden" name="kind" value="{{ kind }}">
     <input type="hidden" name="action" value="apply">
     <input type="hidden" name="confirmed" value="true">
-    <button class="button" type="submit" autofocus>Apply changes</button>
-    <a class="button quiet" href="{{ back }}">Cancel</a>
+    <button class="ink-button is-primary" type="submit" autofocus>Apply changes</button>
+    <a class="ink-button" href="{{ back }}">Cancel</a>
   </form>
 </section>
 {% endblock %}

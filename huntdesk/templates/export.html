@@ -4,50 +4,50 @@
 <p class="crumb"><a href="{{ back }}">← {{ "Back to the lead" if back.startswith("/leads/") else "All leads" }}</a></p>
 <div class="page-head">
   <h1>Export {% if leads | length == 1 %}“{{ leads[0].title }}”{% else %}{{ leads | length }} leads{% endif %}</h1>
-  <p class="muted">A hunt package is one .7z file with everything for the hunt, ready to keep or hand to a teammate. The downloads on the lead page give you a single file each (the IOC CSV, or one rule or query).</p>
+  <p class="ink-muted">A hunt package is one .7z file with everything for the hunt, ready to keep or hand to a teammate. The downloads on the lead page give you a single file each (the IOC CSV, or one rule or query).</p>
 </div>
 
-{% if error %}<p class="callout" role="alert">{{ error }}</p>{% endif %}
+{% if error %}<p class="ink-notice is-bad" role="alert">{{ error }}</p>{% endif %}
 {% if skipped %}
-<p class="callout">{{ skipped }} of the selected leads {{ "isn’t" if skipped == 1 else "aren’t" }} finished, so {{ "it’s" if skipped == 1 else "they’re" }} left out.</p>
+<p class="ink-notice is-bad">{{ skipped }} of the selected leads {{ "isn’t" if skipped == 1 else "aren’t" }} finished, so {{ "it’s" if skipped == 1 else "they’re" }} left out.</p>
 {% endif %}
 
 {% if leads %}
-<form method="post" action="/leads/export" class="panel stack-form">
+<form method="post" action="/leads/export" class="ink-panel stack-form">
   {% for l in leads %}<input type="hidden" name="ids" value="{{ l.id }}">{% endfor %}
   <input type="hidden" name="back" value="{{ back }}">
   {% if leads | length > 1 %}
   <ul class="plain">
     {% for l in leads[:10] %}<li>{{ l.title }}</li>{% endfor %}
-    {% if leads | length > 10 %}<li class="muted">…and {{ leads | length - 10 }} more</li>{% endif %}
+    {% if leads | length > 10 %}<li class="ink-muted">…and {{ leads | length - 10 }} more</li>{% endif %}
   </ul>
   {% endif %}
   <h2 class="small-head">What’s inside</h2>
-  <p class="small">{% if leads | length > 1 %}One folder per lead, each with{% else %}A folder with{% endif %} <code>README.md</code> (the overview), <code>hunt-process.md</code>, <code>iocs.md</code>, <code>iocs.csv</code>, a <code>sigma</code> folder of <code>.yml</code> rules, an <code>xql</code> folder of queries, and <code>sources.md</code>.</p>
-  <p class="muted small" id="export-sources-note">Articles appear as titles and links, never their text, so a package doesn’t pass on anyone’s writing. The one exception is text you pasted yourself to write a lead: it’s included in <code>sources.md</code> so the lead makes sense to whoever receives it.</p>
+  <p class="ink-small">{% if leads | length > 1 %}One folder per lead, each with{% else %}A folder with{% endif %} <code>README.md</code> (the overview), <code>hunt-process.md</code>, <code>iocs.md</code>, <code>iocs.csv</code>, a <code>sigma</code> folder of <code>.yml</code> rules, an <code>xql</code> folder of queries, and <code>sources.md</code>.</p>
+  <p class="ink-muted ink-small" id="export-sources-note">Articles appear as titles and links, never their text, so a package doesn’t pass on anyone’s writing. The one exception is text you pasted yourself to write a lead: it’s included in <code>sources.md</code> so the lead makes sense to whoever receives it.</p>
 
   <h2 class="small-head">Password (optional)</h2>
   <label>
-    <span class="label">Password</span>
-    <input type="password" name="password" autocomplete="new-password" maxlength="{{ max_password }}" aria-describedby="password-help">
+    <span class="ink-label">Password</span>
+    <input class="ink-input" type="password" name="password" autocomplete="new-password" maxlength="{{ max_password }}" aria-describedby="password-help">
   </label>
   <label>
-    <span class="label">Type it again</span>
-    <input type="password" name="confirm" autocomplete="new-password" maxlength="{{ max_password }}">
+    <span class="ink-label">Type it again</span>
+    <input class="ink-input" type="password" name="confirm" autocomplete="new-password" maxlength="{{ max_password }}">
   </label>
-  <p class="muted small" id="password-help">Leave it blank for no password. With one, the files and even their names are encrypted (AES-256), and there’s no way to open the package if the password is lost. Use at least {{ min_password }} characters. Hunt Desk doesn’t keep it.</p>
+  <p class="ink-muted ink-small" id="password-help">Leave it blank for no password. With one, the files and even their names are encrypted (AES-256), and there’s no way to open the package if the password is lost. Use at least {{ min_password }} characters. Hunt Desk doesn’t keep it.</p>
 
   <div class="actions">
-    <button class="button" type="submit">Download package</button>
-    <a class="button quiet" href="{{ back }}">Cancel</a>
+    <button class="ink-button is-primary" type="submit">Download package</button>
+    <a class="ink-button" href="{{ back }}">Cancel</a>
   </div>
-  <p class="muted small">Open it with 7-Zip, Keka, or The Unarchiver.</p>
+  <p class="ink-muted ink-small">Open it with 7-Zip, Keka, or The Unarchiver.</p>
 </form>
 {% else %}
-<section class="empty">
-  <h2>Nothing to export yet</h2>
+<section class="ink-empty">
+  <h2 class="ink-empty-title">Nothing to export yet</h2>
   <p>Only finished leads can be exported. Wait for Claude to finish, or try again on a lead that failed.</p>
-  <p><a class="button quiet" href="{{ back }}">Go back</a></p>
+  <p><a class="ink-button" href="{{ back }}">Go back</a></p>
 </section>
 {% endif %}
 {% endblock %}

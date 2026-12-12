@@ -44,7 +44,7 @@ build-backend = "setuptools.build_meta"
 include = ["huntdesk*"]
 
 [tool.setuptools.package-data]
-huntdesk = ["templates/*.html", "static/*", "reference/*", "prompts/*.md", "prompts/examples/*"]
+huntdesk = ["templates/*.html", "static/*", "static/ink/*", "static/ink/fonts/*", "reference/*", "prompts/*.md", "prompts/examples/*"]
 
 [tool.ruff]
 line-length = 100

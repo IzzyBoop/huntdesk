@@ -3,36 +3,36 @@
 {% block content %}
 <div class="page-head">
   <h1>Choose what to import</h1>
-  <p class="muted">{{ filename }} · {{ parsed.total }} {{ "feed" if parsed.total == 1 else "feeds" }} in {{ folders | length }} {{ "group" if folders | length == 1 else "groups" }}</p>
+  <p class="ink-muted">{{ filename }} · {{ parsed.total }} {{ "feed" if parsed.total == 1 else "feeds" }} in {{ folders | length }} {{ "group" if folders | length == 1 else "groups" }}</p>
 </div>
 
-<form method="post" action="/feeds/import/{{ token }}" class="panel">
+<form method="post" action="/feeds/import/{{ token }}" class="ink-panel">
   {% if error %}<p class="error" role="alert" id="folders-error">{{ error }}</p>{% endif %}
   <fieldset class="folder-pick" {% if error %}aria-describedby="folders-error"{% endif %}>
-    <legend class="label">Folders to add</legend>
-    <p class="muted small">{% if remembered %}Folders you already have feeds from are ticked.{% else %}Every folder is ticked. Untick any you don’t want.{% endif %} Feeds you already have keep their settings, and nothing is added twice.</p>
+    <legend class="ink-label">Folders to add</legend>
+    <p class="ink-muted ink-small">{% if remembered %}Folders you already have feeds from are ticked.{% else %}Every folder is ticked. Untick any you don’t want.{% endif %} Feeds you already have keep their settings, and nothing is added twice.</p>
     {% for f in folders %}
-    <label class="check">
+    <label class="ink-check">
       <input type="checkbox" name="folders" value="{{ f.name }}" {% if f.name in ticked %}checked{% endif %}>
-      <span>{{ label(f.name) }} <span class="muted small">{{ f.feeds }} {{ "feed" if f.feeds == 1 else "feeds" }}{% if already[f.name] %} · {{ already[f.name] }} already here{% endif %}</span></span>
+      <span>{{ label(f.name) }} <span class="ink-muted ink-small">{{ f.feeds }} {{ "feed" if f.feeds == 1 else "feeds" }}{% if already[f.name] %} · {{ already[f.name] }} already here{% endif %}</span></span>
     </label>
     {% endfor %}
   </fieldset>
 
   {% if parsed.marked %}
   <fieldset class="folder-pick">
-    <legend class="label">Parked feeds</legend>
-    <label class="check">
+    <legend class="ink-label">Parked feeds</legend>
+    <label class="ink-check">
       <input type="checkbox" name="switch_off_marked" value="1" {% if switch_off %}checked{% endif %}>
       <span>Add the {{ parsed.marked }} {{ "feed" if parsed.marked == 1 else "feeds" }} with “{{ marker }}” in {{ "its" if parsed.marked == 1 else "their" }} name switched off</span>
     </label>
-    <p class="muted small">Some people rename a feed this way to park it in their reader. You can switch any feed on or off later on the Feeds page.</p>
+    <p class="ink-muted ink-small">Some people rename a feed this way to park it in their reader. You can switch any feed on or off later on the Feeds page.</p>
   </fieldset>
   {% endif %}
 
   <div class="actions">
-    <button class="button" type="submit">Import</button>
-    <a class="button quiet" href="/feeds">Cancel</a>
+    <button class="ink-button is-primary" type="submit">Import</button>
+    <a class="ink-button" href="/feeds">Cancel</a>
   </div>
 </form>
 {% endblock %}

@@ -11,7 +11,7 @@ except requests to your feeds, the articles you pick, and Claude.
 
 ![A lead Claude wrote about a macOS infostealer: what happened, the hypothesis, and tabs for the hunt process, IOCs, Sigma, and XQL](docs/images/lead-dark.png)
 
-![The Ink look: a Sigma rule that passed pySigma's checks, under a note to review rules before running them](docs/images/sigma-ink.jpg)
+![A Sigma rule that passed pySigma's checks, under a note to review rules before running them](docs/images/sigma-ink.jpg)
 
 The screenshots use made-up sample articles. The lead and rule are real Claude output.
 
@@ -68,8 +68,8 @@ feeds, where your data lives, and restoring a backup.
   Settings.
 - A backup of everything once a day, keeping the newest 14, plus **Back up now** in Settings.
 - Clear explanations for feeds that can't be read (moved, retired, blocked, or too slow).
-- Hunt Desk's own colours plus ten popular colour themes (Catppuccin, Rosé Pine, Nord, and more),
-  each in light and dark, and an Ink look: black paper, bone ink, and a slowly turning globe.
+- Light and dark, or the same as your computer: black paper and bone ink, or the reverse, with a
+  faint wall of detection queries behind the page.
 
 ## Privacy
 
@@ -97,5 +97,5 @@ before sending a change.
 ## Security, credits, and licence
 
 - To report a security problem, see [SECURITY.md](SECURITY.md).
-- Colour themes and map data come from other projects, credited in [CREDITS.md](CREDITS.md).
+- The fonts and map data come from other projects, credited in [CREDITS.md](CREDITS.md).
 - Hunt Desk is released under the [MIT License](LICENSE).

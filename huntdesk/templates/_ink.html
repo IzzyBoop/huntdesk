@@ -1,0 +1,14 @@
+{#- Small building blocks for Ink markup. Icons come from Ink's shared ink-icons.svg. -#}
+
+{% macro icon(name, size=14) -%}
+<svg class="ink-i" aria-hidden="true" focusable="false" width="{{ size }}" height="{{ size }}"><use href="/static/ink/ink-icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{#- Light, same as this computer, or dark. ink.js keeps every copy of it in step. -#}
+{% macro theme_switch() -%}
+<div class="ink-segmented" data-ink-theme-switch role="group" aria-label="Theme">
+  <button type="button" data-mode="light" aria-pressed="false" aria-label="Light" title="Light">{{ icon('sun') }}</button>
+  <button type="button" data-mode="system" aria-pressed="true" aria-label="Same as this computer" title="Same as this computer">{{ icon('system') }}</button>
+  <button type="button" data-mode="dark" aria-pressed="false" aria-label="Dark" title="Dark">{{ icon('moon') }}</button>
+</div>
+{%- endmacro %}

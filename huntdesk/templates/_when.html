@@ -1,15 +1,15 @@
 {# The From and To date-and-time pickers for a list page, with quick ranges underneath. #}
 {% macro when_fields(name, filters, quick) %}
 <fieldset class="when">
-  <legend class="label">{{ name }}</legend>
+  <legend class="ink-label">{{ name }}</legend>
   <div class="when-inputs">
-    <input type="datetime-local" name="from" value="{{ filters['from'] }}" aria-label="{{ name }} from">
+    <input class="ink-input" type="datetime-local" name="from" value="{{ filters['from'] }}" aria-label="{{ name }} from">
     <span class="when-to" aria-hidden="true">to</span>
-    <input type="datetime-local" name="to" value="{{ filters['to'] }}" aria-label="{{ name }} to">
+    <input class="ink-input" type="datetime-local" name="to" value="{{ filters['to'] }}" aria-label="{{ name }} to">
   </div>
 </fieldset>
 {% endmacro %}
 
 {% macro quick_ranges(quick) %}
-<p class="quick-ranges"><span class="muted">Quick:</span>{% for label, url in quick %} <a href="{{ url }}">{{ label }}</a>{% endfor %}</p>
+<p class="quick-ranges"><span class="ink-muted">Quick:</span>{% for label, url in quick %} <a href="{{ url }}">{{ label }}</a>{% endfor %}</p>
 {% endmacro %}

@@ -2,28 +2,23 @@
 
 Hunt Desk includes work from these projects. Thank you to their authors.
 
-## Colour themes
+## Fonts
 
-The colour themes in Settings → Appearance use these projects' palettes. A few colours are a
-shade stronger than the originals so text stays easy to read; each one is marked in
-`huntdesk/static/themes.css`.
+Hunt Desk ships these fonts in `huntdesk/static/ink/fonts`, so nothing is loaded from another
+site. All three use the [SIL Open Font License](https://openfontlicense.org); each licence is
+in that folder.
 
-| Theme | Project | Licence |
+| Font | Used for | Project |
 |---|---|---|
-| Catppuccin (Latte, Frappé, Macchiato, Mocha) | [catppuccin/catppuccin](https://github.com/catppuccin/catppuccin) | MIT |
-| Rosé Pine (Main, Moon, Dawn) | [rose-pine](https://github.com/rose-pine/rose-pine-theme) | MIT |
-| Nord | [nordtheme/nord](https://github.com/nordtheme/nord) | MIT |
-| Gruvbox | [morhetz/gruvbox](https://github.com/morhetz/gruvbox) | MIT |
-| Tokyo Night (Night, Storm, Day) | [folke/tokyonight.nvim](https://github.com/folke/tokyonight.nvim) | Apache-2.0 |
-| Kanagawa (Wave, Dragon, Lotus) | [rebelot/kanagawa.nvim](https://github.com/rebelot/kanagawa.nvim) | MIT |
-| Everforest | [sainnhe/everforest](https://github.com/sainnhe/everforest) | MIT |
-| Dracula and Alucard | [dracula/dracula-theme](https://github.com/dracula/dracula-theme) | MIT |
-| Solarized | [altercation/solarized](https://github.com/altercation/solarized) | MIT |
+| Fraunces | Page titles and headings | [undercasetype/Fraunces](https://github.com/undercasetype/Fraunces) |
+| Space Grotesk | Everything else you read | [floriankarsten/space-grotesk](https://github.com/floriankarsten/space-grotesk) |
+| Space Mono | Code, indicators, and numbers | [googlefonts/spacemono](https://github.com/googlefonts/spacemono) |
 
 ## Map
 
-The globe in the Ink look uses country outlines from
-[Natural Earth](https://www.naturalearthdata.com), which are in the public domain.
+The design package Hunt Desk uses (`huntdesk/static/ink`) includes country outlines from
+[Natural Earth](https://www.naturalearthdata.com), which are in the public domain. Hunt Desk
+doesn't draw them.
 
 ## Libraries
 

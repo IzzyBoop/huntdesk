@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Delete leads?{% endblock %}
 {% block content %}
-<section class="confirm" aria-labelledby="confirm-title">
+<section class="ink-panel confirm" aria-labelledby="confirm-title">
   <h1 id="confirm-title">Delete {{ count }} {{ "lead" if count == 1 else "leads" }}?</h1>
   <p>This removes {{ "it" if count == 1 else "them" }} for good, including the hunt process, IOCs, Sigma rules, and XQL. The news {{ "article stays" if count == 1 else "articles stay" }}, so you can write a new lead later (that costs another Claude call).</p>
   <ul class="plain">
     {% for t in titles %}<li>{{ t }}</li>{% endfor %}
-    {% if count > titles | length %}<li class="muted">…and {{ count - titles | length }} more</li>{% endif %}
+    {% if count > titles | length %}<li class="ink-muted">…and {{ count - titles | length }} more</li>{% endif %}
   </ul>
   <form method="post" action="/leads/bulk" class="actions">
     {% for i in ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}
     <input type="hidden" name="confirmed" value="true">
     <input type="hidden" name="action" value="delete">
     <input type="hidden" name="back" value="{{ back }}">
-    <button class="button danger" type="submit" autofocus>Delete {{ count }}</button>
-    <a class="button quiet" href="{{ cancel }}">Cancel</a>
+    <button class="ink-button is-danger" type="submit" autofocus>Delete {{ count }}</button>
+    <a class="ink-button" href="{{ cancel }}">Cancel</a>
   </form>
 </section>
 {% endblock %}

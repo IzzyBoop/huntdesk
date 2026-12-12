@@ -83,7 +83,7 @@ def test_news_chips() -> None:
 def _titles(page: str) -> list[str]:
     return [
         html.unescape(t)
-        for t in re.findall(r'<h2 class="card-title">\s*<a [^>]*>([^<]+)</a>', page)
+        for t in re.findall(r'<h2 class="ink-card-title">\s*<a [^>]*>([^<]+)</a>', page)
     ]
 
 
@@ -100,7 +100,7 @@ def test_news_page_has_two_charts_and_they_filter(client: TestClient) -> None:  
 
     mac = html.unescape(client.get("/news?platform=macOS").text)
     assert "2 articles match your filters" in mac
-    assert '<a class="chip" href="/news?">Platform: macOS' in mac
+    assert '<a class="ink-chip" href="/news?">Platform: macOS' in mac
     # The platform chart still offers the other platforms to switch to, and the form keeps
     # the choice when you search.
     assert 'class="bar-row is-selected" href="/news?" aria-current="true"' in mac
@@ -115,7 +115,7 @@ def test_news_feed_menu_filters_and_gets_a_chip(client: TestClient) -> None:  # 
     ).fetchone()[0]
     atom = html.unescape(client.get(f"/news?feed={feed_id}").text)
     assert "1 article matches your filters" in atom
-    assert '<a class="chip" href="/news?">Feed: Example Atom Blog' in atom
+    assert '<a class="ink-chip" href="/news?">Feed: Example Atom Blog' in atom
     assert f'<option value="{feed_id}" selected>Example Atom Blog</option>' in atom
     # A feed that doesn't exist, or isn't a number, is ignored.
     for junk in ("99999", "abc", "-1"):
@@ -142,7 +142,7 @@ def test_news_published_range(client: TestClient) -> None:  # noqa: F811
     assert _titles(page) == [oldest["title"]]
     assert "1 article matches your filters" in page
     assert f'name="from" value="{one}"' in page and f'name="to" value="{one}"' in page
-    assert '<a class="chip" href="/news?">Published: ' in page
+    assert '<a class="ink-chip" href="/news?">Published: ' in page
 
     since = html.unescape(
         client.get("/news", params={"from": _local_minute(newest["published_at"])}).text

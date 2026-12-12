@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.12
+
+- A new look. Hunt Desk now has one design in light and dark: black paper and bone ink, or the
+  reverse, with a faint wall of detection queries behind the page. Its buttons, cards, tables,
+  and menus are the same ones the rest of the design uses, and its fonts ship inside Hunt Desk.
+- Light, dark, or the same as your computer is now a three-way switch in the top bar, and the
+  same switch sits in Settings → Appearance. If you'd picked light or dark before, it carries
+  over.
+- The ten colour themes (Catppuccin, Nord, and the rest) and the turning globe are gone, to
+  keep one look that's checked for contrast in both modes.
+- Removed Herobrine.
+
 ## 2026.12.11
 
 - New **Thorough** checkbox next to "Write Sigma rules" and "Write XQL queries", for when a lead

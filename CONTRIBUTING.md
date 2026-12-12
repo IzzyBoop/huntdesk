@@ -28,13 +28,17 @@ Run your copy with `.venv/bin/huntdesk`. To try it without touching your real da
 
 ## Rules the app keeps
 
-- Nothing is loaded from other websites: no CDNs, fonts, analytics, or trackers.
+- Nothing is loaded from other websites: no CDNs, web fonts, analytics, or trackers. The fonts
+  Hunt Desk uses ship inside it.
 - Don't loosen the Content Security Policy. Find a way that fits within it.
 - Text from the internet is untrusted. It goes to Claude only inside `untrusted_block`, and
   nothing Claude writes is ever run or followed.
 - Logs never record article text, searches, or keys.
 - Wording in the app is short, friendly, and plain, for the person using it. Every control has a
-  label, and every page must pass the accessibility checks in light, dark, and Ink.
+  label, and every page must pass the accessibility checks in light and dark.
+- The look comes from Ink, a small design package copied into `huntdesk/static/ink` (its
+  `VERSION` file says which copy). Don't edit those files here; put Hunt Desk's own styles in
+  `huntdesk/static/app.css`.
 - Claude's instructions live in `huntdesk/prompts`, as plain text.
 
 ## Commits and the changelog

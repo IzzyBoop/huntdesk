@@ -6,36 +6,36 @@
 {% block title %}Leads{% endblock %}
 {% block content %}
 <div class="page-head head-with-action">
-  <a class="button" href="/leads/new">New lead</a>
+  <a class="ink-button is-primary" href="/leads/new">New lead</a>
   <h1>Leads</h1>
-  <p class="muted">{{ total }} {{ "lead" if total == 1 else "leads" }}{% if filtered %} {{ "matches" if total == 1 else "match" }} your filters{% endif %}. Claude writes a lead only when you ask: from a news article, or from a link or text with “New lead”.</p>
+  <p class="ink-muted">{{ total }} {{ "lead" if total == 1 else "leads" }}{% if filtered %} {{ "matches" if total == 1 else "match" }} your filters{% endif %}. Claude writes a lead only when you ask: from a news article, or from a link or text with “New lead”.</p>
 </div>
 
 {% if all_count %}
 <form class="filters list-filters" method="get" action="/leads" role="search" aria-label="Filter leads">
   <div class="filter-main">
     <label class="filter-search">
-      <span class="label">Search</span>
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Title, malware, indicator…">
+      <span class="ink-label">Search</span>
+      <input class="ink-input" type="search" name="q" value="{{ filters.q }}" placeholder="Title, malware, indicator…">
     </label>
     {{ when_fields("Written", filters, quick) }}
     <div class="filter-actions">
-      <button class="button" type="submit">Apply</button>
-      {% if filtered or sort != 'written' %}<a class="button quiet" href="/leads">Clear</a>{% endif %}
+      <button class="ink-button is-primary" type="submit">Apply</button>
+      {% if filtered or sort != 'written' %}<a class="ink-button" href="/leads">Clear</a>{% endif %}
     </div>
     {{ quick_ranges(quick) }}
   </div>
   <div class="filter-line">
     <label class="pair">
-      <span class="label">Status</span>
-      <select name="status">
+      <span class="ink-label">Status</span>
+      <select class="ink-select" name="status">
         <option value="">Any status ({{ all_count }})</option>
         {% for st in statuses %}<option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ status_labels[st] }} ({{ counts.get(st, 0) }})</option>{% endfor %}
       </select>
     </label>
     <label class="pair">
-      <span class="label">Sort</span>
-      <select name="sort">
+      <span class="ink-label">Sort</span>
+      <select class="ink-select" name="sort">
         {% for key, label in sorts.items() %}<option value="{{ '' if key == 'written' else key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>
@@ -46,47 +46,47 @@
 {% endif %}
 
 {% if not all_count %}
-  <section class="empty">
-    <h2>No leads yet</h2>
+  <section class="ink-empty">
+    <h2 class="ink-empty-title">No leads yet</h2>
     <p>On the News page, choose “Write lead” on an article you want to hunt. Claude writes the hypothesis, hunt steps, and IOCs, and the lead shows up here. To combine several articles, tick them and choose “Write a joint lead”. Sigma rules and XQL queries are written on the lead’s page when you ask for them.</p>
     <div class="actions centered">
-      <a class="button" href="/news?sort=score">See the best-scored news</a>
-      <a class="button quiet" href="/leads/new">Write one from a link or text</a>
+      <a class="ink-button is-primary" href="/news?sort=score">See the best-scored news</a>
+      <a class="ink-button" href="/leads/new">Write one from a link or text</a>
     </div>
   </section>
 {% elif not cards %}
-  <section class="empty">
-    <h2>Nothing matches</h2>
+  <section class="ink-empty">
+    <h2 class="ink-empty-title">Nothing matches</h2>
     <p>Try a shorter search, or clear the filters.</p>
   </section>
 {% else %}
-<form method="post" action="/leads/bulk" data-bulk>
+<form method="post" action="/leads/bulk" data-ink-bulk>
   <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-  <div class="bulkbar">
-    <label class="check"><input type="checkbox" data-select-all aria-controls="lead-list"> Select all on this page</label>
-    <span class="muted" data-selected-count aria-live="polite"></span>
-    <span class="bulk-do">
-      <label class="sr-only" for="bulk-action">With selected leads</label>
-      <select name="action" id="bulk-action">
+  <div class="ink-bulkbar">
+    <label class="ink-check"><input type="checkbox" data-ink-select-all aria-controls="lead-list"> Select all on this page</label>
+    <span class="ink-bulkbar-count" data-ink-selected-count aria-live="polite"></span>
+    <span class="ink-bulkbar-actions">
+      <label class="ink-sr-only" for="bulk-action">With selected leads</label>
+      <select class="ink-select" name="action" id="bulk-action">
         <option value="">With selected…</option>
         {% for st in statuses %}<option value="status:{{ st }}">Mark as {{ status_labels[st] }}</option>{% endfor %}
         <option value="export">Export as a hunt package…</option>
         <option value="delete">Delete…</option>
       </select>
-      <button class="button quiet" type="submit">Apply</button>
+      <button class="ink-button" type="submit">Apply</button>
     </span>
   </div>
   {% if cards %}{{ tag_key(huntable=false, techniques=false) }}{% endif %}
-  <ol class="cards" id="lead-list">
+  <ol class="ink-cards" id="lead-list">
     {% for lead, info in cards %}
-    <li class="card">
-      <input class="pick" type="checkbox" name="ids" value="{{ lead.id }}" aria-label="Select “{{ lead.title }}”">
-      <div class="card-body">
-        <div class="card-head">
-          <h2 class="card-title"><a href="/leads/{{ lead.id }}">{{ lead.title }}</a></h2>
+    <li class="ink-card">
+      <input class="ink-card-pick" type="checkbox" name="ids" value="{{ lead.id }}" aria-label="Select “{{ lead.title }}”">
+      <div class="ink-card-body">
+        <div class="ink-card-head">
+          <h2 class="ink-card-title"><a href="/leads/{{ lead.id }}">{{ lead.title }}</a></h2>
           <span class="lead-status status-{{ lead.status }}">{{ status_icon(lead.status) }}{{ status_labels[lead.status] }}</span>
         </div>
-        <p class="meta">
+        <p class="ink-card-meta">
           <span>From “{{ lead.source_title }}”</span>
           <span aria-hidden="true">·</span>
           <time datetime="{{ lead.created_at }}" title="{{ lead.created_at | day }}">{{ lead.created_at | ago }}</time>
@@ -96,7 +96,7 @@
         {% elif lead.state in ('failed', 'declined') %}
           <p class="why error">{% if lead.state == 'declined' %}Claude declined this one.{% else %}This lead couldn’t be written.{% endif %} Open it to see why.</p>
         {% else %}
-          {% if info.hypothesis %}<p class="summary">{{ info.hypothesis[:260] }}{% if info.hypothesis | length > 260 %}…{% endif %}</p>{% endif %}
+          {% if info.hypothesis %}<p class="ink-card-summary">{{ info.hypothesis[:260] }}{% if info.hypothesis | length > 260 %}…{% endif %}</p>{% endif %}
           <ul class="tags" aria-label="Tags">
             {% for p in info.platforms %}<li class="tag tag-platform" title="Platform">{{ p }}</li>{% endfor %}
             {% for n in info.names %}<li class="tag tag-name" title="Malware or actor">{{ n }}</li>{% endfor %}

@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% from "_ink.html" import theme_switch %}
 {% block title %}Settings{% endblock %}
 {% block content %}
 <div class="page-head">
   <h1>Settings</h1>
-  <p class="muted">These change how Hunt Desk scores news and how much Claude can spend.</p>
+  <p class="ink-muted">These change how Hunt Desk scores news and how much Claude can spend.</p>
 </div>
 
-<section class="panel" aria-labelledby="key-title" id="claude-key">
-  <h2 id="key-title">Claude API key</h2>
+<section class="ink-panel" aria-labelledby="key-title" id="claude-key">
+  <h2 class="ink-heading" id="key-title">Claude API key</h2>
   <p>Hunt Desk uses your own Claude API key for scoring and lead writing, so that use is billed to your Anthropic account. You can create a key in the Claude Console (console.anthropic.com).</p>
   <p class="key-status">
     {% if credential.source == "saved" %}Using the key you saved here, ending in <strong>{{ credential.ending }}</strong>.
@@ -19,69 +20,69 @@
   {% if key_error %}<p class="error" role="alert" id="key-error">{{ key_error }}</p>{% endif %}
   <form method="post" action="/settings/key" class="row" autocomplete="off">
     <label class="grow">
-      <span class="label">{{ "Replace it with another key" if credential.source == "saved" else "Paste your API key" }}</span>
-      <input type="password" name="api_key" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="sk-ant-…" {% if key_error %}aria-invalid="true" aria-describedby="key-error"{% endif %}>
+      <span class="ink-label">{{ "Replace it with another key" if credential.source == "saved" else "Paste your API key" }}</span>
+      <input class="ink-input" type="password" name="api_key" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="sk-ant-…" {% if key_error %}aria-invalid="true" aria-describedby="key-error"{% endif %}>
     </label>
-    <button class="button" type="submit">Check and save</button>
+    <button class="ink-button is-primary" type="submit">Check and save</button>
   </form>
   {% if credential.source %}
   <div class="key-actions">
     <form method="post" action="/settings/key/test" class="inline">
-      <button class="button quiet" type="submit">Test {{ "sign-in" if credential.source == "signin" else "key" }}</button>
+      <button class="ink-button" type="submit">Test {{ "sign-in" if credential.source == "signin" else "key" }}</button>
     </form>
     {% if credential.source == "saved" %}
     <form method="post" action="/settings/key/remove" class="inline">
-      <button class="button quiet" type="submit">Remove saved key</button>
+      <button class="ink-button" type="submit">Remove saved key</button>
     </form>
     {% endif %}
   </div>
   {% endif %}
-  <p class="muted small">Hunt Desk checks a key with Anthropic before saving it. The key is kept in this computer’s password store (the Keychain on a Mac), never in Hunt Desk’s database, log, backups, or exports, and it’s never shown again. If you’d rather not save it here, set <code>ANTHROPIC_API_KEY</code> or sign in with <code>ant auth login</code>.</p>
+  <p class="ink-muted ink-small">Hunt Desk checks a key with Anthropic before saving it. The key is kept in this computer’s password store (the Keychain on a Mac), never in Hunt Desk’s database, log, backups, or exports, and it’s never shown again. If you’d rather not save it here, set <code>ANTHROPIC_API_KEY</code> or sign in with <code>ant auth login</code>.</p>
 </section>
 
 <form method="post" action="/settings" class="stack" id="settings-form">
-  <section class="panel" aria-labelledby="env-title">
-    <h2 id="env-title">Your environment</h2>
+  <section class="ink-panel" aria-labelledby="env-title">
+    <h2 class="ink-heading" id="env-title">Your environment</h2>
     <p>Describe what you defend, so “worth hunting” means worth hunting <em>for you</em>. Claude reads this when it scores articles and writes leads. Keep anything confidential out: it’s sent to Claude with each request.</p>
     <label>
-      <span class="label">About your environment</span>
-      <textarea name="profile" rows="8" maxlength="{{ profile_max }}" placeholder="For example: Mostly Windows laptops, some Macs, and a few Linux servers. An EDR on every endpoint. Some AWS. Most worried about ransomware, infostealers, and remote-access tools.">{{ s.profile }}</textarea>
+      <span class="ink-label">About your environment</span>
+      <textarea class="ink-input" name="profile" rows="8" maxlength="{{ profile_max }}" placeholder="For example: Mostly Windows laptops, some Macs, and a few Linux servers. An EDR on every endpoint. Some AWS. Most worried about ransomware, infostealers, and remote-access tools.">{{ s.profile }}</textarea>
     </label>
-    <p class="muted small">Up to {{ profile_max }} characters.</p>
+    <p class="ink-muted ink-small">Up to {{ profile_max }} characters.</p>
   </section>
 
-  <section class="panel" aria-labelledby="scoring-title">
-    <h2 id="scoring-title">Scoring and checking</h2>
-    <label class="check">
+  <section class="ink-panel" aria-labelledby="scoring-title">
+    <h2 class="ink-heading" id="scoring-title">Scoring and checking</h2>
+    <label class="ink-check">
       <input type="checkbox" name="auto_triage" value="true" {% if s.auto_triage %}checked{% endif %}>
       Score new articles automatically after each feed check
     </label>
     <div class="row">
       <label>
-        <span class="label">Check feeds every (minutes)</span>
-        <input type="number" name="refresh_minutes" min="15" max="1440" value="{{ s.refresh_minutes }}">
+        <span class="ink-label">Check feeds every (minutes)</span>
+        <input class="ink-input" type="number" name="refresh_minutes" min="15" max="1440" value="{{ s.refresh_minutes }}">
       </label>
       <label>
-        <span class="label">Keep news from the last (days)</span>
-        <input type="number" name="window_days" min="1" max="365" value="{{ s.window_days }}">
+        <span class="ink-label">Keep news from the last (days)</span>
+        <input class="ink-input" type="number" name="window_days" min="1" max="365" value="{{ s.window_days }}">
       </label>
     </div>
-    <p class="muted small">Claude never writes a lead on its own. Leads are written only when you choose “Write lead” on an article.</p>
+    <p class="ink-muted ink-small">Claude never writes a lead on its own. Leads are written only when you choose “Write lead” on an article.</p>
   </section>
 
-  <section class="panel" aria-labelledby="spend-title">
-    <h2 id="spend-title">Claude spending</h2>
+  <section class="ink-panel" aria-labelledby="spend-title">
+    <h2 class="ink-heading" id="spend-title">Claude spending</h2>
     <p>Scoring uses Claude Haiku, which costs a fraction of a cent per article. Writing a lead uses Claude Opus, which costs more. When today’s estimate reaches your limit, Claude work pauses until midnight UTC. A new install starts with a $2 limit: raise it if you write many leads in a day.</p>
     <div class="row">
       <label>
-        <span class="label">Daily limit (US$)</span>
-        <input type="number" name="daily_cap_usd" min="0" max="500" step="0.5" value="{{ '%.2f' | format(s.daily_cap_usd) }}">
+        <span class="ink-label">Daily limit (US$)</span>
+        <input class="ink-input" type="number" name="daily_cap_usd" min="0" max="500" step="0.5" value="{{ '%.2f' | format(s.daily_cap_usd) }}">
       </label>
-      <p class="spent"><span class="label">Spent today (estimate)</span><strong>${{ '%.4f' | format(spent) if spent < 0.01 else '%.2f' | format(spent) }}</strong></p>
+      <p class="spent"><span class="ink-label">Spent today (estimate)</span><strong>${{ '%.4f' | format(spent) if spent < 0.01 else '%.2f' | format(spent) }}</strong></p>
     </div>
     {% if usage %}
-    <table class="table compact">
-      <caption class="sr-only">Claude use today</caption>
+    <table class="ink-table compact">
+      <caption class="ink-sr-only">Claude use today</caption>
       <thead><tr><th scope="col">For</th><th scope="col">Model</th><th scope="col">Calls</th><th scope="col">Tokens in / out</th><th scope="col">Cost</th></tr></thead>
       <tbody>
         {% for u in usage %}
@@ -90,57 +91,28 @@
       </tbody>
     </table>
     {% endif %}
-    <p class="muted small">Estimates from Anthropic’s list prices. Your Anthropic bill is the real figure.</p>
+    <p class="ink-muted ink-small">Estimates from Anthropic’s list prices. Your Anthropic bill is the real figure.</p>
   </section>
 </form>
 
-<section class="panel" aria-labelledby="look-title" data-appearance hidden>
-  <h2 id="look-title">Appearance</h2>
-  <p>How Hunt Desk looks in this browser. Changes show straight away and don’t need saving.</p>
-  <div class="row">
-    <label>
-      <span class="label">Look</span>
-      <select data-appearance-look>
-        <option value="classic">Classic</option>
-        <option value="ink">Ink</option>
-      </select>
-    </label>
-    <label>
-      <span class="label">Light or dark</span>
-      <select data-appearance-mode>
-        <option value="system">Follow this computer</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-  </div>
-  <div class="row" data-appearance-classic>
-    <label>
-      <span class="label">Colour theme</span>
-      <select data-appearance-family>
-        {% for f in theme_families %}<option value="{{ f.id }}" data-light="{{ f.light }}" data-dark="{{ f.dark_ids }}" data-dark-names="{{ f.dark_names }}">{{ f.label }}</option>{% endfor %}
-      </select>
-    </label>
-    <label data-appearance-variant-field>
-      <span class="label">Dark version</span>
-      <select data-appearance-variant></select>
-    </label>
-  </div>
-  <p class="muted small">Classic comes in any colour theme. Ink is black paper and bone ink (or the reverse in light mode) on graph paper, with its own colours, so it ignores the colour theme.</p>
+<section class="ink-panel" aria-labelledby="look-title">
+  <h2 class="ink-heading" id="look-title">Appearance</h2>
+  <p>Light, dark, or the same as this computer. The choice is kept in this browser and shows straight away; it’s the same switch as the one in the top bar.</p>
+  {{ theme_switch() }}
 </section>
 
-<section class="panel" aria-labelledby="backup-title">
-  <h2 id="backup-title">Backups</h2>
+<section class="ink-panel" aria-labelledby="backup-title">
+  <h2 class="ink-heading" id="backup-title">Backups</h2>
   <p>Hunt Desk copies everything (news, scores, leads, and settings) once a day while it’s running, and keeps the newest {{ backup_keep }} copies. A backup brings back all of Hunt Desk. An exported hunt package is different: it’s a copy of some leads to read or share.</p>
   <p>{% if backups %}Last backup: <time datetime="{{ backups[0].iso }}" title="{{ backups[0].iso | day }}">{{ backups[0].iso | ago }}</time>. {{ backups | length }} {{ 'copy' if backups | length == 1 else 'copies' }} kept.{% else %}No backups yet. Hunt Desk makes one each time it starts, if the last is a day old.{% endif %}</p>
   <form method="post" action="/settings/backup" class="inline">
-    <button class="button quiet" type="submit">Back up now</button>
+    <button class="ink-button" type="submit">Back up now</button>
   </form>
-  <p class="muted small">They’re in <code>{{ backup_folder }}</code> on the same disk as Hunt Desk, so your computer’s own backup is what protects them if the disk fails. To restore one, follow “Restoring a backup” in Hunt Desk’s guide (<code>docs/GUIDE.md</code>).</p>
+  <p class="ink-muted ink-small">They’re in <code>{{ backup_folder }}</code> on the same disk as Hunt Desk, so your computer’s own backup is what protects them if the disk fails. To restore one, follow “Restoring a backup” in Hunt Desk’s guide (<code>docs/GUIDE.md</code>).</p>
 </section>
 
 <div class="save-bar">
-  <p class="muted small">Saves your environment, scoring, and spending. Appearance and backups take effect on their own.</p>
-  <button class="button" type="submit" form="settings-form">Save settings</button>
+  <p class="ink-muted ink-small">Saves your environment, scoring, and spending. Appearance and backups take effect on their own.</p>
+  <button class="ink-button is-primary" type="submit" form="settings-form">Save settings</button>
 </div>
 {% endblock %}

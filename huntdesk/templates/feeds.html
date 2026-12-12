@@ -4,59 +4,59 @@
 {% block content %}
 <div class="page-head">
   <h1>Feeds</h1>
-  <p class="muted">
+  <p class="ink-muted">
     {{ counts.total or 0 }} {{ "feed" if counts.total == 1 else "feeds" }} · {{ counts.enabled or 0 }} switched on{% if counts.failing %} · <a href="/feeds?failing=1">{{ counts.failing }} couldn’t be read last time</a>{% endif %}
   </p>
 </div>
 
-<section class="panel" aria-labelledby="add-title">
-  <h2 id="add-title">Add a feed</h2>
+<section class="ink-panel" aria-labelledby="add-title">
+  <h2 class="ink-heading" id="add-title">Add a feed</h2>
   <p>Paste a feed’s address (RSS or Atom). A blog’s home page works too if it names its feed. Hunt Desk checks it’s a feed, won’t add one you already have, and fetches its articles straight away.</p>
   {% if add_error %}<p class="error" role="alert" id="add-error">{{ add_error }}</p>{% endif %}
   <form method="post" action="/feeds/add" class="row">
     <label class="grow">
-      <span class="label">Feed address</span>
-      <input type="url" name="url" value="{{ add_url }}" required placeholder="https://example.com/feed.xml" {% if add_error %}aria-invalid="true" aria-describedby="add-error"{% endif %}>
+      <span class="ink-label">Feed address</span>
+      <input class="ink-input" type="url" name="url" value="{{ add_url }}" required placeholder="https://example.com/feed.xml" {% if add_error %}aria-invalid="true" aria-describedby="add-error"{% endif %}>
     </label>
     <label>
-      <span class="label">Name (optional)</span>
-      <input type="text" name="name" value="{{ add_name }}" maxlength="{{ name_max }}" placeholder="The feed’s own title">
+      <span class="ink-label">Name (optional)</span>
+      <input class="ink-input" type="text" name="name" value="{{ add_name }}" maxlength="{{ name_max }}" placeholder="The feed’s own title">
     </label>
-    <button class="button" type="submit">Add feed</button>
+    <button class="ink-button is-primary" type="submit">Add feed</button>
   </form>
 </section>
 
-<section class="panel" aria-labelledby="import-title">
-  <h2 id="import-title">Import your feed list</h2>
+<section class="ink-panel" aria-labelledby="import-title">
+  <h2 class="ink-heading" id="import-title">Import your feed list</h2>
   <p>To add many feeds at once, choose an OPML export from your feed reader. Next, you pick which of its folders to add. Importing again is safe: feeds you already have keep their settings, and nothing is added twice.</p>
   <form method="post" action="/feeds/import" enctype="multipart/form-data" class="row">
     <label class="grow">
-      <span class="label">OPML file</span>
+      <span class="ink-label">OPML file</span>
       <input type="file" name="opml" accept=".opml,.xml,text/xml,application/xml" required>
     </label>
-    <button class="button" type="submit">Choose folders…</button>
+    <button class="ink-button is-primary" type="submit">Choose folders…</button>
   </form>
 </section>
 
 {% if counts.total %}
 <form class="filters" method="get" action="/feeds" role="search" aria-label="Find a feed">
-  <label class="grow"><span class="label">Find a feed</span><input type="search" name="q" value="{{ q }}"></label>
-  <button class="button" type="submit">Find</button>
-  <label class="check"><input type="checkbox" name="failing" value="1" {% if failing %}checked{% endif %}> Only ones that failed</label>
-  {% if q or failing %}<a class="button quiet" href="/feeds">Clear</a>{% endif %}
+  <label class="grow"><span class="ink-label">Find a feed</span><input class="ink-input" type="search" name="q" value="{{ q }}"></label>
+  <button class="ink-button is-primary" type="submit">Find</button>
+  <label class="ink-check"><input type="checkbox" name="failing" value="1" {% if failing %}checked{% endif %}> Only ones that failed</label>
+  {% if q or failing %}<a class="ink-button" href="/feeds">Clear</a>{% endif %}
 </form>
 
-{% if not feeds %}<p class="empty">No feeds match.</p>{% else %}
-<table class="table feed-table">
-  <caption class="sr-only">Your feeds</caption>
+{% if not feeds %}<p class="ink-empty">No feeds match.</p>{% else %}
+<table class="ink-table feed-table">
+  <caption class="ink-sr-only">Your feeds</caption>
   <thead><tr><th scope="col">Feed</th><th scope="col">Articles</th><th scope="col">Last checked</th><th scope="col">On</th></tr></thead>
   <tbody>
     {% for f in feeds %}
     <tr {% if f.last_status == 'error' %}class="is-error"{% endif %}>
       <td>
         <div class="feed-title">{{ f.title }}</div>
-        <div class="muted small">{{ f.xml_url }}</div>
-        {% if f.last_status == 'error' %}<div class="error small">Couldn’t read it: {{ f.last_error }}</div>{% endif %}
+        <div class="ink-muted ink-small">{{ f.xml_url }}</div>
+        {% if f.last_status == 'error' %}<div class="error ink-small">Couldn’t read it: {{ f.last_error }}</div>{% endif %}
       </td>
       <td>{{ f.article_count }}</td>
       <td>{{ f.last_fetch_at | ago }}</td>
@@ -64,7 +64,7 @@
         <form method="post" action="/feeds/{{ f.id }}/toggle">
           <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
           <button class="switch" type="submit" role="switch" aria-checked="{{ 'true' if f.enabled else 'false' }}" aria-label="{{ f.title }}: {{ 'on' if f.enabled else 'off' }}">
-            <span>{{ "On" if f.enabled else "Off" }}</span>
+            <span class="ink-sr-only">{{ "On" if f.enabled else "Off" }}</span>
           </button>
         </form>
       </td>
@@ -75,8 +75,8 @@
 {% endif %}
 {{ pager(page, pages, page_url, "Feed pages") }}
 {% else %}
-<section class="empty">
-  <h2>No feeds yet</h2>
+<section class="ink-empty">
+  <h2 class="ink-empty-title">No feeds yet</h2>
   <p>Add a feed or import an OPML file above to get started.</p>
 </section>
 {% endif %}

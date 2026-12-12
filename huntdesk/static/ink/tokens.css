@@ -1,0 +1,166 @@
+/*
+ * Ink tokens: every colour, size, and font the rest of Ink uses.
+ *
+ * Two palettes. "ink" is black paper and bone ink; "ink-paper" is bone paper and black ink.
+ * Both share one burnt-orange signal colour (--sun) for the few things that must catch the eye:
+ * the current tab, link underlines, focus, and chart bars. Pick a palette with
+ * data-palette="ink" or data-palette="ink-paper" on <html> (ink-theme.js does this from the
+ * saved choice). With no data-palette, Ink follows the computer's light or dark setting.
+ *
+ * Every text colour here reads at 4.5:1 or better on --bg, --surface, and --surface-2.
+ */
+
+:root,
+:root[data-palette='ink'] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #151413;
+  --surface-3: #22201e;
+  --border: #3a3632;
+  --border-strong: #5a544d;
+  --text: #cdc4ba;
+  --muted: #a29b92;
+  --accent: #cdc4ba;
+  --on-accent: #000000;
+  --sun: #ce5e32;
+  --on-sun: #000000;
+  --sun-text: #e0784c; /* --sun, lifted so small text in it stays readable */
+
+  --ok: #6daf8c;
+  --warn: #c9a35a;
+  --danger: #e57664;
+  --info: #7fa9bd;
+}
+
+:root[data-palette='ink-paper'] {
+  color-scheme: light;
+
+  --bg: #e9e3d8;
+  --surface: #efeae0;
+  --surface-2: #e2dbcf;
+  --surface-3: #d6cec0;
+  --border: #c4bbad;
+  --border-strong: #9a9083;
+  --text: #141210;
+  --muted: #554f48;
+  --accent: #141210;
+  --on-accent: #efeae0;
+  --sun: #b4471d;
+  --on-sun: #efeae0;
+  --sun-text: #863313;
+
+  --ok: #2a563f;
+  --warn: #624a10;
+  --danger: #8b291d;
+  --info: #265367;
+}
+
+/* No saved choice and no script: follow the computer. (The same values as ink-paper.) */
+@media (prefers-color-scheme: light) {
+  :root:not([data-palette]) {
+    color-scheme: light;
+
+    --bg: #e9e3d8;
+    --surface: #efeae0;
+    --surface-2: #e2dbcf;
+    --surface-3: #d6cec0;
+    --border: #c4bbad;
+    --border-strong: #9a9083;
+    --text: #141210;
+    --muted: #554f48;
+    --accent: #141210;
+    --on-accent: #efeae0;
+    --sun: #b4471d;
+    --on-sun: #efeae0;
+    --sun-text: #863313;
+
+    --ok: #2a563f;
+    --warn: #624a10;
+    --danger: #8b291d;
+    --info: #265367;
+  }
+}
+
+:root {
+  /* Tinted backgrounds for chips and notices, worked out from the colours above. */
+  --sun-soft: color-mix(in srgb, var(--sun) 12%, transparent);
+  --ok-soft: color-mix(in srgb, var(--ok) 10%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 10%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 11%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 10%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --focus: var(--sun);
+
+  /* Type. The fonts themselves are in fonts.css. */
+  /* Chinese, from the computer's own fonts (Ink bundles none: they're huge). Traditional
+     first; pages marked lang="zh-Hans" get Simplified first (below). Each stack below lists
+     them before its last resort, so Chinese characters in any text pick them up. */
+  --font-cjk-sans:
+    'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'Source Han Sans TC', 'Microsoft JhengHei',
+    'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei';
+  --font-cjk-serif:
+    'Songti TC', 'Noto Serif TC', 'Noto Serif CJK TC', 'Source Han Serif TC', 'PMingLiU', 'MingLiU',
+    'Songti SC', 'Noto Serif SC', 'SimSun';
+  --font-ui: 'Ink Grotesk', system-ui, -apple-system, 'Segoe UI', var(--font-cjk-sans), sans-serif;
+  --font-display: 'Ink Fraunces', ui-serif, Georgia, 'Times New Roman', var(--font-cjk-serif), serif;
+  --font-mono: 'Ink Mono', ui-monospace, 'SF Mono', Menlo, Consolas, var(--font-cjk-sans), monospace;
+
+  --text-xs: 0.6875rem; /* 11px: labels, badges */
+  --text-sm: 0.8125rem; /* 13px: tables, small print */
+  --text-md: 0.9375rem; /* 15px: body */
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-display: clamp(2rem, 4.4vw, 2.75rem);
+
+  --label-size: var(--text-xs);
+  --label-track: 0.18em;
+  --line: 1.5;
+
+  /* Space, on a 4px step. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Shape: hairlines and square corners. */
+  --radius: 2px;
+  --hairline: 1px solid var(--border);
+
+  /* Motion. Turned off below for people who ask for less. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 140ms;
+
+  /* Layout. */
+  --rail-width: 220px;
+  --content-max: 1320px;
+  --topbar-height: 56px;
+
+  /* Stacking. */
+  --z-sticky: 10;
+  --z-topbar: 20;
+  --z-menu: 30;
+  --z-grain: 100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}
+
+:lang(zh-Hans) {
+  --font-cjk-sans:
+    'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Microsoft YaHei',
+    'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei';
+  --font-cjk-serif:
+    'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun',
+    'Songti TC', 'Noto Serif TC', 'PMingLiU';
+}

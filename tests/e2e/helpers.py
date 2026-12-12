@@ -28,12 +28,12 @@ def expect_charts_line_up(page: Page) -> None:
 
 
 # For each card: where its padding ends on the right, where its chip ends, and its title.
-_CHIP_EDGES = """sel => [...document.querySelectorAll('.card')].map(card => {
+_CHIP_EDGES = """sel => [...document.querySelectorAll('.ink-card')].map(card => {
   const style = getComputedStyle(card);
   const inner = card.getBoundingClientRect().right - parseFloat(style.paddingRight)
     - parseFloat(style.borderRightWidth);
   return [inner, card.querySelector(sel).getBoundingClientRect().right,
-    card.querySelector('.card-title').textContent.trim()];
+    card.querySelector('.ink-card-title').textContent.trim()];
 })"""
 
 

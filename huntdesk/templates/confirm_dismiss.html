@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Dismiss articles?{% endblock %}
 {% block content %}
-<section class="confirm" aria-labelledby="confirm-title">
+<section class="ink-panel confirm" aria-labelledby="confirm-title">
   <h1 id="confirm-title">Dismiss {{ count }} {{ "article" if count == 1 else "articles" }}?</h1>
   <p>They’ll be hidden from News. Nothing is deleted: tick “Show dismissed” on the News page to see them again and restore them.</p>
   <ul class="plain">
     {% for t in titles %}<li>{{ t }}</li>{% endfor %}
-    {% if count > titles | length %}<li class="muted">…and {{ count - titles | length }} more</li>{% endif %}
+    {% if count > titles | length %}<li class="ink-muted">…and {{ count - titles | length }} more</li>{% endif %}
   </ul>
   <form method="post" action="/news/dismiss" class="actions">
     {% for i in ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}
     <input type="hidden" name="confirmed" value="true">
     <input type="hidden" name="action" value="dismiss">
     <input type="hidden" name="back" value="{{ back }}">
-    <button class="button" type="submit" autofocus>Dismiss {{ count }}</button>
-    <a class="button quiet" href="{{ back }}">Cancel</a>
+    <button class="ink-button is-primary" type="submit" autofocus>Dismiss {{ count }}</button>
+    <a class="ink-button" href="{{ back }}">Cancel</a>
   </form>
 </section>
 {% endblock %}

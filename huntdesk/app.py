@@ -83,7 +83,6 @@ from huntdesk.pivots import pivot_links
 from huntdesk.refresh import RefreshManager
 from huntdesk.settings import PROFILE_MAX_CHARS, Settings, load_settings, save_settings
 from huntdesk.textutil import natural_key
-from huntdesk.themes import THEME_FAMILIES
 from huntdesk.urls import canonical_article_url
 
 HERE = Path(__file__).parent
@@ -284,8 +283,9 @@ def create_app(config: Config | None = None) -> FastAPI:
             # Method and path only: the query string can hold what was searched for.
             log.warning("Slow request: %s %s took %.1fs", request.method, request.url.path, took)
         response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-            "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; "
+            "frame-ancestors 'none'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         # same-origin: our own form posts carry a real Origin (so the check above works), while
@@ -1771,7 +1771,6 @@ def create_app(config: Config | None = None) -> FastAPI:
             backups=backup.list_backups(backup.folder_for(svc(request).config.data_dir)),
             backup_folder=backup.folder_for(svc(request).config.data_dir),
             backup_keep=backup.KEEP,
-            theme_families=THEME_FAMILIES,
         )
         response.status_code = status
         return response

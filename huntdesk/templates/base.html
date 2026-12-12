@@ -1,55 +1,63 @@
+{%- from "_ink.html" import icon, theme_switch -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <title>{% block title %}Hunt Desk{% endblock %} · Hunt Desk</title>
-  <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/themes.css">
-  <link rel="stylesheet" href="/static/ink.css">
+  <script src="/static/ink/ink-theme.js" data-key="huntdesk"></script>
+  <script src="/static/name.js"></script>
+  <link rel="preload" href="/static/ink/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/ink/fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/ink/tokens.css">
+  <link rel="stylesheet" href="/static/ink/fonts.css">
+  <link rel="stylesheet" href="/static/ink/base.css">
+  <link rel="stylesheet" href="/static/ink/components.css">
+  <link rel="stylesheet" href="/static/app.css">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
-<body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <button type="button" class="brand" data-brand>
+<body class="ink-app">
+  <a class="ink-skip" href="#main">Skip to content</a>
+  <header class="ink-topbar">
+    <button type="button" class="ink-brand brand" data-brand>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>
       <span class="brand-names"><span class="brand-name">Hunt Desk</span><span class="brand-alt">ThruntPunt</span></span>
     </button>
-    <nav aria-label="Main">
-      {% set here = request.url.path %}
+    {% set here = request.url.path %}
+    <nav class="ink-nav" aria-label="Main">
       <a href="/news" {% if here.startswith('/news') %}aria-current="page"{% endif %}>News</a>
       <a href="/leads" {% if here.startswith('/leads') %}aria-current="page"{% endif %}>Leads</a>
       <a href="/feeds" {% if here.startswith('/feeds') %}aria-current="page"{% endif %}>Feeds</a>
       <a href="/settings" {% if here.startswith('/settings') %}aria-current="page"{% endif %}>Settings</a>
     </nav>
-    <div class="top-actions">
+    <div class="ink-topbar-end">
       <form method="post" action="/feeds/refresh" class="inline">
         <input type="hidden" name="back" value="{{ request.url.path }}">
-        <button type="submit" class="button quiet" {% if refresh.running %}disabled{% endif %} data-refresh-button>
-          {% if refresh.running %}Checking…{% else %}Check feeds now{% endif %}
+        <button type="submit" class="ink-button is-small" {% if refresh.running %}disabled{% endif %} data-refresh-button>
+          {{ icon('refresh') }} {% if refresh.running %}Checking…{% else %}Check feeds now{% endif %}
         </button>
       </form>
-      <button type="button" class="button quiet" data-theme-toggle>
-        <span data-theme-label>Theme: system</span>
-      </button>
+      {{ theme_switch() }}
     </div>
   </header>
-  <div class="status" role="status" aria-live="polite" aria-label="Result">
-    {%- if notice %}{{ notice }}{% endif -%}
+  <div class="page-status">
+    <div class="ink-notice is-good status" role="status" aria-live="polite" aria-label="Result">
+      {%- if notice %}{{ notice }}{% endif -%}
+    </div>
+    <div class="ink-notice status progress" role="status" aria-live="polite" aria-label="Activity" data-refresh-status {% if busy %}data-polling{% endif %}>
+      {{- refresh_message -}}
+    </div>
+    {% if ai_problem %}<div class="ink-notice is-bad status warn" role="alert">{{ ai_problem }}</div>{% endif %}
   </div>
-  <div class="status progress" role="status" aria-live="polite" aria-label="Activity" data-refresh-status {% if busy %}data-polling{% endif %}>
-    {{- refresh_message -}}
-  </div>
-  {% if ai_problem %}<div class="status warn" role="alert">{{ ai_problem }}</div>{% endif %}
-  <main id="main">
+  <main id="main" class="ink-page">
     {% block content %}{% endblock %}
   </main>
-  <footer class="foot">Hunt Desk {{ version }} · runs only on this computer</footer>
+  <footer class="ink-footer">Hunt Desk {{ version }} · runs only on this computer</footer>
+  <div class="ink-status" role="status" aria-live="polite" data-ink-status></div>
+  {% include "_codewall.html" %}
+  <script src="/static/ink/ink.js"></script>
+  <script src="/static/ink/ink-codewall.js"></script>
   <script src="/static/app.js"></script>
-  <script src="/static/ink-globe.js"></script>
-  <script src="/static/ink-code.js"></script>
 </body>
 </html>

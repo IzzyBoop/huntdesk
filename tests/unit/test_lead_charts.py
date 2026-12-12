@@ -207,7 +207,7 @@ def _seed(client: TestClient) -> None:
 
 
 def _titles(page: str) -> list[str]:
-    return re.findall(r'<h2 class="card-title"><a href="/leads/\d+">([^<]+)</a>', page)
+    return re.findall(r'<h2 class="ink-card-title"><a href="/leads/\d+">([^<]+)</a>', page)
 
 
 def test_leads_page_shows_charts_and_filters_by_bar(client: TestClient) -> None:
@@ -218,13 +218,13 @@ def test_leads_page_shows_charts_and_filters_by_bar(client: TestClient) -> None:
     assert ">Article published</h2>" not in page
     assert "Pick a bar to show only those leads" in page
     assert '<a class="bar-row" href="/leads?platform=macOS">' in page
-    assert '2<span class="sr-only"> leads. Show only these</span>' in page
+    assert '2<span class="ink-sr-only"> leads. Show only these</span>' in page
 
     macos = html.unescape(client.get("/leads?platform=macOS").text)
     assert _titles(macos) == ["Linux miner", "Mac stealer"]
     assert "2 leads match your filters" in macos
     assert 'class="bar-row is-selected" href="/leads?" aria-current="true"' in macos
-    assert '<a class="chip" href="/leads?">Platform: macOS' in macos
+    assert '<a class="ink-chip" href="/leads?">Platform: macOS' in macos
     assert '<input type="hidden" name="platform" value="macOS">' in macos
 
     both = html.unescape(client.get("/leads?platform=macOS&value=high").text)
@@ -259,7 +259,7 @@ def test_leads_written_range(client: TestClient) -> None:
         client.get("/leads", params={"from": _local_minute(now - timedelta(days=1.5))}).text
     )
     assert _titles(since) == ["Pasted report", "Windows loader"]
-    assert '<a class="chip" href="/leads?">Written: since ' in since
+    assert '<a class="ink-chip" href="/leads?">Written: since ' in since
 
     until = html.unescape(
         client.get("/leads", params={"to": _local_minute(now - timedelta(days=1.5))}).text
@@ -275,7 +275,7 @@ def test_leads_written_range(client: TestClient) -> None:
         ).text
     )
     assert _titles(both) == ["Linux miner"]
-    assert '1<span class="sr-only"> lead, shown now.' in both
+    assert '1<span class="ink-sr-only"> lead, shown now.' in both
 
 
 def test_charts_follow_search_and_status(client: TestClient) -> None:

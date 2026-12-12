@@ -7,32 +7,32 @@
 {% block content %}
 <div class="page-head">
   <h1>{% if filters.dismissed %}Dismissed news{% else %}News{% endif %}</h1>
-  <p class="muted">{{ total }} {{ "article" if total == 1 else "articles" }}{% if filtered %} {{ "matches" if total == 1 else "match" }} your filters{% endif %}.
+  <p class="ink-muted">{{ total }} {{ "article" if total == 1 else "articles" }}{% if filtered %} {{ "matches" if total == 1 else "match" }} your filters{% endif %}.
     {% if filters.dismissed %}<a href="{{ dismissed_url }}">Back to the news</a>{% else %}<a href="{{ dismissed_url }}">See dismissed articles</a>{% endif %}</p>
 </div>
 
 {% if start.show %}
-<section class="panel get-started" aria-labelledby="start-title">
-  <h2 id="start-title">Get started</h2>
+<section class="ink-panel get-started" aria-labelledby="start-title">
+  <h2 class="ink-heading" id="start-title">Get started</h2>
   <p>Three steps get Hunt Desk finding hunt leads for you. Each one ticks itself off when it’s done.</p>
   <ol class="start-steps">
-    {% macro step(done, title) %}<li class="{{ 'is-done' if done else 'is-todo' }}"><span class="start-mark" aria-hidden="true">{% if done %}{{ status_icon('done') }}{% endif %}</span><div><p class="start-title"><span class="sr-only">{{ "Done:" if done else "To do:" }} </span>{{ title }}</p>{{ caller() }}</div></li>{% endmacro %}
+    {% macro step(done, title) %}<li class="{{ 'is-done' if done else 'is-todo' }}"><span class="start-mark" aria-hidden="true">{% if done %}{{ status_icon('done') }}{% endif %}</span><div><p class="start-title"><span class="ink-sr-only">{{ "Done:" if done else "To do:" }} </span>{{ title }}</p>{{ caller() }}</div></li>{% endmacro %}
     {% call step(start.claude, "Add your Claude API key") %}
-      {% if start.claude %}<p class="muted small">Claude is set up, so articles get scored and you can write leads.</p>
-      {% else %}<p class="muted small">Claude scores the news and writes the leads, billed to your own Anthropic account. <a href="/settings#claude-key">Add your key in Settings</a>.</p>{% endif %}
+      {% if start.claude %}<p class="ink-muted ink-small">Claude is set up, so articles get scored and you can write leads.</p>
+      {% else %}<p class="ink-muted ink-small">Claude scores the news and writes the leads, billed to your own Anthropic account. <a href="/settings#claude-key">Add your key in Settings</a>.</p>{% endif %}
     {% endcall %}
     {% call step(start.feeds, "Add the feeds you read") %}
-      {% if start.feeds %}<p class="muted small">You have {{ feed_count }} {{ "feed" if feed_count == 1 else "feeds" }}. <a href="/feeds">Manage them on the Feeds page</a>.</p>
-      {% else %}<p class="muted small">Import your feed reader’s list (an OPML file), or paste one blog’s feed address. <a href="/feeds">Go to Feeds</a>.</p>{% endif %}
+      {% if start.feeds %}<p class="ink-muted ink-small">You have {{ feed_count }} {{ "feed" if feed_count == 1 else "feeds" }}. <a href="/feeds">Manage them on the Feeds page</a>.</p>
+      {% else %}<p class="ink-muted ink-small">Import your feed reader’s list (an OPML file), or paste one blog’s feed address. <a href="/feeds">Go to Feeds</a>.</p>{% endif %}
     {% endcall %}
     {% call step(start.profile, "Describe what you defend") %}
-      {% if start.profile %}<p class="muted small">Claude reads it when it scores articles and writes leads. <a href="/settings#env-title">Change it in Settings</a>.</p>
-      {% else %}<p class="muted small">A few lines about your systems and worries, so “worth hunting” means worth hunting for you. Optional, but scores are much better with it. <a href="/settings#env-title">Write it in Settings</a>.</p>{% endif %}
+      {% if start.profile %}<p class="ink-muted ink-small">Claude reads it when it scores articles and writes leads. <a href="/settings#env-title">Change it in Settings</a>.</p>
+      {% else %}<p class="ink-muted ink-small">A few lines about your systems and worries, so “worth hunting” means worth hunting for you. Optional, but scores are much better with it. <a href="/settings#env-title">Write it in Settings</a>.</p>{% endif %}
     {% endcall %}
   </ol>
   {% if start.can_hide %}
   <form method="post" action="/news/hide-start" class="inline">
-    <button class="button quiet" type="submit">Hide this checklist</button>
+    <button class="ink-button" type="submit">Hide this checklist</button>
   </form>
   {% endif %}
 </section>
@@ -41,32 +41,32 @@
 <form class="filters list-filters" method="get" action="/news" role="search" aria-label="Filter news">
   <div class="filter-main">
     <label class="filter-search">
-      <span class="label">Search</span>
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Malware, actor, technique…">
+      <span class="ink-label">Search</span>
+      <input class="ink-input" type="search" name="q" value="{{ filters.q }}" placeholder="Malware, actor, technique…">
     </label>
     {{ when_fields("Published", filters, quick) }}
     <div class="filter-actions">
-      <button class="button" type="submit">Apply</button>
-      {% if filtered or filters.sort %}<a class="button quiet" href="/news{% if filters.dismissed %}?dismissed=1{% endif %}">Clear</a>{% endif %}
+      <button class="ink-button is-primary" type="submit">Apply</button>
+      {% if filtered or filters.sort %}<a class="ink-button" href="/news{% if filters.dismissed %}?dismissed=1{% endif %}">Clear</a>{% endif %}
     </div>
     {{ quick_ranges(quick) }}
   </div>
   <div class="filter-line">
     <label class="pair">
-      <span class="label">Sort</span>
-      <select name="sort">
+      <span class="ink-label">Sort</span>
+      <select class="ink-select" name="sort">
         <option value="new" {% if not filters.sort %}selected{% endif %}>Newest first</option>
         <option value="score" {% if filters.sort == 'score' %}selected{% endif %}>Best hunt leads first</option>
       </select>
     </label>
     <label class="pair">
-      <span class="label">Feed</span>
-      <select name="feed">
+      <span class="ink-label">Feed</span>
+      <select class="ink-select" name="feed">
         <option value="">All feeds</option>
         {% for f in feeds %}<option value="{{ f.id }}" {% if feed_id == f.id %}selected{% endif %}>{{ f.title }}</option>{% endfor %}
       </select>
     </label>
-    <label class="check">
+    <label class="ink-check">
       <input type="checkbox" name="huntable" value="1" {% if filters.huntable %}checked{% endif %}>
       Only huntable
     </label>
@@ -81,7 +81,7 @@
   {% if ai_ready %}
   <form method="post" action="/triage/run" class="inline">
     <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-    <button class="button quiet" type="submit" {% if busy %}disabled{% endif %}>Score them now</button>
+    <button class="ink-button" type="submit" {% if busy %}disabled{% endif %}>Score them now</button>
   </form>
   {% endif %}
 </div>
@@ -90,54 +90,54 @@
 {% if feed_count == 0 %}
   {# The checklist above always shows while there are no feeds, and says how to add them. #}
 {% elif not articles %}
-  <section class="empty">
+  <section class="ink-empty">
     {% if filtered %}
-      <h2>Nothing matches</h2>
+      <h2 class="ink-empty-title">Nothing matches</h2>
       <p>Try a shorter search, or clear the filters.</p>
     {% elif filters.dismissed %}
-      <h2>Nothing dismissed</h2>
+      <h2 class="ink-empty-title">Nothing dismissed</h2>
       <p>Articles you dismiss go here, and you can bring them back at any time.</p>
     {% elif refresh.running %}
-      <h2>Fetching articles…</h2>
+      <h2 class="ink-empty-title">Fetching articles…</h2>
       <p>This page shows them once the first check finishes.</p>
     {% else %}
-      <h2>No articles yet</h2>
+      <h2 class="ink-empty-title">No articles yet</h2>
       <p>Choose “Check feeds now” to fetch the latest posts.</p>
     {% endif %}
   </section>
 {% else %}
-<form method="post" action="/news/dismiss" data-bulk>
+<form method="post" action="/news/dismiss" data-ink-bulk>
   <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-  <div class="bulkbar">
-    <label class="check"><input type="checkbox" data-select-all aria-controls="article-list"> Select all on this page</label>
-    <span class="muted" data-selected-count aria-live="polite"></span>
+  <div class="ink-bulkbar">
+    <label class="ink-check"><input type="checkbox" data-ink-select-all aria-controls="article-list"> Select all on this page</label>
+    <span class="ink-bulkbar-count" data-ink-selected-count aria-live="polite"></span>
     {% if filters.dismissed %}
-      <button class="button quiet" type="submit" name="action" value="restore">Restore selected</button>
+      <button class="ink-button" type="submit" name="action" value="restore">Restore selected</button>
     {% else %}
-      <span class="bulk-do">
+      <span class="ink-bulkbar-actions">
         {% if leads_ready %}
-        <button class="button quiet" type="submit" formaction="/news/joint-lead" formmethod="post" aria-describedby="lead-help">Write a joint lead</button>
-        <button class="button quiet" type="submit" formaction="/news/add-to-lead" formmethod="get" aria-describedby="lead-help">Add to a lead…</button>
+        <button class="ink-button" type="submit" formaction="/news/joint-lead" formmethod="post" aria-describedby="lead-help">Write a joint lead</button>
+        <button class="ink-button" type="submit" formaction="/news/add-to-lead" formmethod="get" aria-describedby="lead-help">Add to a lead…</button>
         {% endif %}
-        <button class="button quiet" type="submit" name="action" value="dismiss">Dismiss selected</button>
+        <button class="ink-button" type="submit" name="action" value="dismiss">Dismiss selected</button>
       </span>
     {% endif %}
   </div>
   {% if leads_ready and not filters.dismissed %}
-  <p class="muted small bulk-help" id="lead-help">Writing a lead uses Claude Opus and usually costs 20 to 50 cents. Today’s Claude spend is ${{ '%.2f' | format(spent) }} of your ${{ '%.2f' | format(cap) }} daily limit (<a href="/settings#spend-title">change it in Settings</a>). A joint lead is one new lead written from 2 to {{ max_at_once }} ticked articles about the same activity. “Add to a lead” updates a lead you already have with what the ticked articles add.</p>
+  <p class="ink-muted ink-small bulk-help" id="lead-help">Writing a lead uses Claude Opus and usually costs 20 to 50 cents. Today’s Claude spend is ${{ '%.2f' | format(spent) }} of your ${{ '%.2f' | format(cap) }} daily limit (<a href="/settings#spend-title">change it in Settings</a>). A joint lead is one new lead written from 2 to {{ max_at_once }} ticked articles about the same activity. “Add to a lead” updates a lead you already have with what the ticked articles add.</p>
   {% endif %}
   {% if articles %}{{ tag_key() }}{% endif %}
-  <ol class="cards" id="article-list">
+  <ol class="ink-cards" id="article-list">
     {% for a in articles %}
-    <li class="card">
-      <input class="pick" type="checkbox" name="ids" value="{{ a.id }}" id="pick-{{ a.id }}" aria-label="Select “{{ a.title }}”">
-      <div class="card-body">
-        <div class="card-head">
-          <h2 class="card-title"><a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.title }}</a></h2>
+    <li class="ink-card">
+      <input class="ink-card-pick" type="checkbox" name="ids" value="{{ a.id }}" id="pick-{{ a.id }}" aria-label="Select “{{ a.title }}”">
+      <div class="ink-card-body">
+        <div class="ink-card-head">
+          <h2 class="ink-card-title"><a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.title }}</a></h2>
           {% if a.t_status == 'scored' %}
             {% set level = 'high' if a.score >= 8 else ('mid' if a.score >= 5 else 'low') %}
             <span class="score score-{{ level }}" title="Hunt value {{ a.score }} out of 10">
-              {{ meter(level) }}<span class="sr-only">Hunt value </span>{{ a.score }}<span class="sr-only"> out of 10,</span>
+              {{ meter(level) }}<span class="ink-sr-only">Hunt value </span>{{ a.score }}<span class="ink-sr-only"> out of 10,</span>
               <span class="score-word">{{ {'high': 'High', 'mid': 'Medium', 'low': 'Low'}[level] }}</span>
             </span>
           {% elif a.t_status == 'declined' %}
@@ -146,23 +146,23 @@
             <span class="score score-none">Not scored yet</span>
           {% endif %}
         </div>
-        <p class="meta">
+        <p class="ink-card-meta">
           <span>{{ a.feed_title }}</span>
           <span aria-hidden="true">·</span>
           <time datetime="{{ a.published_at }}" title="{{ a.published_at | day }}">{{ a.published_at | ago }}</time>
           {% if a.author %}<span aria-hidden="true">·</span><span>{{ a.author }}</span>{% endif %}
         </p>
         {% if a.why %}<p class="why"><strong>Why:</strong> {{ a.why }}</p>{% endif %}
-        {% if a.summary %}<p class="summary">{{ a.summary[:320] }}{% if a.summary | length > 320 %}…{% endif %}</p>{% endif %}
+        {% if a.summary %}<p class="ink-card-summary">{{ a.summary[:320] }}{% if a.summary | length > 320 %}…{% endif %}</p>{% endif %}
         <div class="card-actions">
           {% set lead = lead_of.get(a.id) %}
           {% if lead and lead.state in ('writing', 'ready') %}
-            <a class="button quiet small-button" href="/leads/{{ lead.id }}">{% if lead.state == 'writing' %}Writing lead…{% else %}Open lead{% endif %}</a>
+            <a class="ink-button is-small" href="/leads/{{ lead.id }}">{% if lead.state == 'writing' %}Writing lead…{% else %}Open lead{% endif %}</a>
           {% elif leads_ready %}
-            <button class="button quiet small-button" type="submit" formaction="/news/{{ a.id }}/lead" formmethod="post" aria-describedby="lead-help">{% if lead %}Try the lead again{% else %}Write lead{% endif %}<span class="sr-only"> for “{{ a.title }}”</span></button>
+            <button class="ink-button is-small" type="submit" formaction="/news/{{ a.id }}/lead" formmethod="post" aria-describedby="lead-help">{% if lead %}Try the lead again{% else %}Write lead{% endif %}<span class="ink-sr-only"> for “{{ a.title }}”</span></button>
           {% endif %}
           {% set also = in_lead.get(a.id) %}
-          {% if also %}<span class="muted small also-in">Also in <a href="/leads/{{ also.id }}">{{ also.title }}</a></span>{% endif %}
+          {% if also %}<span class="ink-muted ink-small also-in">Also in <a href="/leads/{{ also.id }}">{{ also.title }}</a></span>{% endif %}
         </div>
         {% set tags_p = a.platforms | fromjson %}{% set tags_n = a.names | fromjson %}{% set tags_t = a.techniques | fromjson %}
         {% if tags_p or tags_n or tags_t or a.huntable or a.has_iocs %}
@@ -180,6 +180,6 @@
   </ol>
 </form>
 {{ pager(page, pages, page_url, "News pages", "← Newer", "Older →") }}
-<p class="per-page muted">Show {% for n, url in per_links %}{% if n == filters.per %}<strong aria-current="true">{{ n }}</strong>{% else %}<a href="{{ url }}">{{ n }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %} per page</p>
+<p class="per-page ink-muted">Show {% for n, url in per_links %}{% if n == filters.per %}<strong aria-current="true">{{ n }}</strong>{% else %}<a href="{{ url }}">{{ n }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %} per page</p>
 {% endif %}
 {% endblock %}

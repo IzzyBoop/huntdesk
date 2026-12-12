@@ -1,12 +1,19 @@
-// The Ink look's globe: country outlines on a slowly turning wireframe globe, with arcs
-// running between countries like attack paths. It is decoration only: hidden from screen
-// readers, drawn only in the Ink look on wide windows, still when the computer asks for
-// reduced motion, and paused while the tab is hidden. The arcs are random (weighted towards
-// countries that come up often in threat reporting) and show no real activity.
+// Ink globe: country outlines on a slowly turning wireframe globe, drawn behind the page.
+// It is decoration: hidden from screen readers, drawn only on wide windows, and still when
+// the computer asks for reduced motion. Put it behind any element:
+//
+//   <main class="ink-behind" data-ink-globe>                    turning, with random arcs
+//   <main class="ink-behind" data-ink-globe data-ink-globe-mark="-2.96,58.98">
+//                                                               swaying around a marked place
+//
+// The arcs are random (weighted towards a handful of busy places)
+// and show no real activity, so they're left out when a place is marked.
 (() => {
   'use strict';
 
   const root = document.documentElement;
+  const script = document.currentScript;
+  const WORLD_URL = new URL('ink-world.json', (script && script.src) || window.location.href).href;
   const wide = window.matchMedia('(min-width: 900px)');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -16,6 +23,8 @@
   const FRAME_MS = 1000 / 30;
   const STILL_CENTRE = 40; // longitude facing you when the globe doesn't move
   const MAX_ARCS = 4;
+  const SWAY = 22; // degrees either side of a marked place
+  const SWAY_SECONDS = 40; // one sway there and back
 
   // How often each country starts or ends an arc. Anything else can still turn up now and then.
   const ORIGINS = { RUS: 6, CHN: 6, PRK: 4, IRN: 4, BLR: 1, PAK: 1, VNM: 1, NGA: 1, BRA: 1 };
@@ -34,6 +43,9 @@
   let colours = { line: '#888', arc: '#c33' };
   let world = null; // { rings: [Float64Array...], places: Map(id -> [lon, lat]) }
   let loading = null;
+  let host = null; // the element the globe sits behind
+  let mark = null; // [lon, lat] of a marked place
+  let arcsOn = true;
   const grid = graticule();
 
   // ---------- Shapes ----------
@@ -72,7 +84,7 @@
 
   function loadWorld() {
     if (!loading) {
-      loading = fetch('/static/ink-world.json')
+      loading = fetch(WORLD_URL)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((data) => {
           const rings = [];
@@ -286,6 +298,34 @@
     };
   }
 
+  // The marked place: a dot and a ring that keeps opening (one still ring if motion is off).
+  function drawMark(now, moving, v, cx, cy, r, dpr) {
+    const p = project(v, Math.cos(mark[1] * RAD), Math.sin(mark[1] * RAD), Math.cos(mark[0] * RAD), Math.sin(mark[0] * RAD), [0, 0, 0]);
+    if (p[2] < 0) return;
+    const at = [cx + p[0] * r, cy - p[1] * r];
+    ctx.fillStyle = colours.arc;
+    ctx.strokeStyle = colours.arc;
+    ctx.lineWidth = 1.4 * dpr;
+    dot(at, 3 * dpr);
+    if (moving) {
+      const k = ((now / 1000) % 2.4) / 2.4;
+      ctx.globalAlpha = 0.85 * (1 - k);
+      reticle(at, (4 + 18 * k) * dpr);
+      ctx.globalAlpha = 1;
+    } else {
+      reticle(at, 10 * dpr);
+    }
+  }
+
+  // Which longitude faces you: turning all the way round, or swaying around the mark.
+  function centreAt(now, moving) {
+    if (mark) {
+      if (!moving) return mark[0];
+      return mark[0] + SWAY * Math.sin(((now / 1000) / SWAY_SECONDS) * Math.PI * 2);
+    }
+    return moving ? STILL_CENTRE - ((now / 1000 / TURN_SECONDS) * 360) % 360 : STILL_CENTRE;
+  }
+
   function size() {
     if (!canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -305,8 +345,7 @@
     const cy = w / 2;
     const r = w * 0.36;
     const moving = !still.matches;
-    const centre = moving ? STILL_CENTRE - ((now / 1000 / TURN_SECONDS) * 360) % 360 : STILL_CENTRE;
-    const v = view(centre);
+    const v = view(centreAt(now, moving));
 
     ctx.clearRect(0, 0, w, w);
     ctx.strokeStyle = colours.line;
@@ -333,7 +372,8 @@
     if (world) {
       ctx.lineWidth = 1 * dpr;
       strokeRings(world.rings, v, cx, cy, r);
-      if (world.places.size) {
+      if (mark) drawMark(now, moving, v, cx, cy, r, dpr);
+      if (world.places.size && arcsOn && !mark) {
         if (moving) {
           if (now >= nextArc && arcs.length < MAX_ARCS) {
             const arc = newArc(now, v);
@@ -376,14 +416,23 @@
 
   // ---------- Showing and hiding ----------
 
+  function readHost() {
+    host = document.querySelector('[data-ink-globe]');
+    mark = null;
+    arcsOn = true;
+    if (!host) return;
+    const parts = (host.dataset.inkGlobeMark || '').split(',').map(Number);
+    if (parts.length === 2 && parts.every(Number.isFinite) && Math.abs(parts[1]) <= 90) mark = parts;
+    arcsOn = host.dataset.inkGlobeArcs !== 'off';
+  }
+
   function update() {
-    const want = root.dataset.style === 'ink' && wide.matches;
-    const main = document.getElementById('main');
-    if (want && !canvas && main) {
+    const want = !!host && wide.matches;
+    if (want && !canvas) {
       canvas = document.createElement('canvas');
       canvas.className = 'ink-globe';
       canvas.setAttribute('aria-hidden', 'true');
-      main.prepend(canvas);
+      host.prepend(canvas);
       ctx = canvas.getContext('2d');
       arcs = [];
       loadWorld().then(() => {
@@ -404,9 +453,10 @@
     }
   }
 
+  // Redraw in the new colours when the palette changes.
   new MutationObserver(update).observe(root, {
     attributes: true,
-    attributeFilter: ['data-style', 'data-theme', 'data-palette'],
+    attributeFilter: ['data-theme', 'data-palette'],
   });
   wide.addEventListener('change', update);
   still.addEventListener('change', () => {
@@ -414,5 +464,10 @@
     update();
   });
   window.addEventListener('resize', size);
-  update();
+  function start() {
+    readHost();
+    update();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
