@@ -384,3 +384,15 @@ def test_news_says_what_a_lead_costs_and_todays_spend(client: TestClient) -> Non
     buttons = re.findall(r"<button[^>]*/lead\" formmethod=\"post\"[^>]*>", page)
     assert buttons
     assert all('aria-describedby="lead-help"' in b for b in buttons)
+
+
+def test_the_favicon_wears_inks_colours(client: TestClient) -> None:
+    """The tab icon is the top bar's magnifier in Ink's orange on black, not the old teal."""
+    page = client.get("/news").text
+    assert '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">' in page
+    icon = client.get("/static/favicon.svg")
+    assert icon.status_code == 200
+    assert icon.headers["content-type"].startswith("image/svg+xml")
+    assert "#ce5e32" in icon.text  # Ink's sun
+    assert 'fill="#000"' in icon.text  # Ink's black paper
+    assert "#0b6e69" not in icon.text  # the old teal

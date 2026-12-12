@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The browser tab icon matches the new look: the magnifier from the top bar, in orange on black.
+- Removed Herobrine.
+
 ## 2026.12.12
 
 - A new look. Hunt Desk now has one design in light and dark: black paper and bone ink, or the
