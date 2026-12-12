@@ -1,6 +1,6 @@
 [project]
 name = "huntdesk"
-version = "2026.12.11"
+version = "2026.12.12"
 description = "A local portal that turns security news into hunt leads."
 readme = "README.md"
 license = "MIT"
